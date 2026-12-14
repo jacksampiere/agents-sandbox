@@ -1,4 +1,4 @@
-"""Gate 2 — the on-disk cache round-trips embeddings + index and keys pooling correctly."""
+"""The on-disk cache round-trips embeddings + index and keys pooling correctly."""
 
 import numpy as np
 import pandas as pd

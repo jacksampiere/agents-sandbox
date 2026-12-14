@@ -1,4 +1,4 @@
-"""Synthetic embedding fixture — the verification substrate (DESIGN §6, BUILD_SPEC Gate 1).
+"""Synthetic embedding fixture — the test substrate, and a no-download demo (``DATASET = "synthetic"``).
 
 Generates embeddings *directly* at the epoch grain (bypassing any encoder) with controllable
 injected cluster structure tied to label sets, plus Gaussian noise, deterministically from a fixed
@@ -23,8 +23,6 @@ import numpy as np
 import pandas as pd
 
 from eeg_explorer.labels import LABEL_COLUMNS
-
-GRANULARITIES = ("subject", "record", "epoch")
 
 SLEEP_STAGES = ("W", "N1", "N2", "N3", "REM")
 SLEEP_STAGE_PROBS = (0.10, 0.10, 0.40, 0.20, 0.20)  # same for every subject → cancels on pooling

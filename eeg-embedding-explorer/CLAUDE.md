@@ -1,10 +1,6 @@
 # CLAUDE.md — EEG Embedding Explorer
 
-Streamlit + Plotly dashboard for qualitatively exploring pretrained EEG foundation-model embeddings, colored by labels/metadata at epoch/record/subject granularity. Full design in `docs/DESIGN.md`; build process in `docs/BUILD_SPEC.md`.
-
-<!-- Uncomment to inherit global agents-sandbox conventions:
-@../CLAUDE.md
--->
+Streamlit + Plotly dashboard for qualitatively exploring pretrained EEG foundation-model embeddings (CBraMod, LaBraM, BENDR) on Sleep-EDF, colored by labels at epoch/record/subject granularity. Usage and design rationale in `README.md`; encoder facts in `src/eeg_explorer/registry.py`.
 
 ## Invariants (do not violate)
 
@@ -14,24 +10,26 @@ Streamlit + Plotly dashboard for qualitatively exploring pretrained EEG foundati
 - **Z-score per dimension before any PCA.**
 - **Always render PCA alongside UMAP/t-SNE** and surface projection params. It is the honesty guardrail.
 - **No network for weights, no dependency upgrades, no fabricated data.** If blocked, stop and report.
-
-When docs conflict, prefer the active gate scope in `docs/BUILD_SPEC.md`, then `docs/DESIGN.md`, then `weights/MANIFEST.md` for encoder-specific facts. Do not silently resolve ambiguous encoder windowing granularity behavior: either ask the user if it could affect shapes, registry facts, adapter outputs, or dependency scope, or document any assumptions in `docs/HANDOFF.md` if the current gate can continue safely. If you make an assumption that allows the current gate to continue, record it in docs/HANDOFF.md and update the relevant docs.
+- **Extraction correctness is checked against the original model code**, not assumed. When an encoder fact is uncertain, mark it UNVERIFIED in code and docs rather than guessing silently.
 
 ## Structure
 
-- `src/` — pipeline + dashboard (created by the build)
-- `tests/` — pytest suite; the test-gate hook runs this before any stop
-- `weights/MANIFEST.md` — encoder provenance + facts; source of the adapter registry
-- `cache/` — precomputed embeddings + per-encoder `manifest.json` (synthetic committable)
-- `labels.parquet` — long-format `(id, granularity, attribute_name, value)`
+- `src/eeg_explorer/adapters/` — adapter contract + dummy (`__init__.py`), one module per real encoder (`cbramod.py`, `labram.py`, `bendr.py`) plus vendored/ported architectures (`*_arch.py`)
+- `src/eeg_explorer/sleep_edf.py` — Sleep-EDF loader (epochs + long-format labels)
+- `src/eeg_explorer/precompute.py` — builds caches; config constants at the top
+- `src/eeg_explorer/{registry,cache,labels,pooling,projections,synthetic}.py` — pipeline pieces
+- `src/app.py` — dashboard (presentation only)
+- `tests/` — pytest; the test-gate Stop hook runs it before any stop
+- `weights/`, `data/` (downloaded by hand), `cache/` + `labels.parquet` (generated) — all git-ignored
 
 ## Commands
 
-- Sync/lock env: `uv sync` / `uv lock`
-- Run tests: `uv run pytest -q`
-- Run dashboard: `uv run streamlit run src/app.py`
-- Precompute (once real data staged): `uv run python -m eeg_explorer.precompute …`
+- Sync env: `uv sync`
+- Tests: `uv run pytest -q`
+- Precompute: `PYTHONPATH=src uv run python -m eeg_explorer.precompute`
+- Dashboard: `uv run streamlit run src/app.py`
+- Lint/format: `uv run ruff check . && uv run ruff format .`
 
 ## Cache schema (keys)
 
-`cache/<encoder>/<granularity>/[<pooling>/]embeddings.npy` + `index.parquet`. Epoch grain has no pooling subdir (intra-epoch pooling is an adapter detail). Pooling is part of the cache key at record/subject grain. Treat the per-encoder key as a generic embedding-space id (forward-compat with reasoning over latent representations).
+`cache/<encoder>/<granularity>/[<pooling>/]embeddings.npy` + `index.parquet`, plus `cache/<encoder>/manifest.json`. Epoch grain has no pooling subdir (intra-epoch pooling is an adapter detail). Pooling is part of the cache key at record/subject grain. Treat the per-encoder key as a generic embedding-space id. `labels.parquet` is long-format `(id, granularity, attribute_name, value)`.

@@ -1,11 +1,11 @@
-"""EEG Embedding Explorer — Streamlit + Plotly dashboard (DESIGN §3-§4).
+"""EEG Embedding Explorer — Streamlit + Plotly dashboard.
 
 Reads precomputed caches and renders an interactive scatter, colored by a selectable label at a
 selectable granularity/pooling/projection. **PCA is always shown alongside** the nonlinear
 projection (the honesty guardrail); projection params, point counts, and the pretraining-overlap
 flag are surfaced. The tool shows *where* representations separate — it never asserts a discovery.
 
-Run: ``uv run streamlit run src/app.py`` (after ``python -m eeg_explorer.precompute`` populates caches).
+Run: ``uv run streamlit run src/app.py`` (after ``eeg_explorer.precompute`` populates caches).
 All analysis lives in the ``eeg_explorer`` package; this file is thin presentation only.
 """
 
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 from eeg_explorer.cache import (
@@ -28,6 +29,7 @@ from eeg_explorer.labels import available_labels_for_granularity, broadcast_labe
 from eeg_explorer.projections import (
     DEFAULT_MIN_DIST,
     DEFAULT_N_NEIGHBORS,
+    UMAP_SEED,
     project_pca,
     project_umap,
 )
@@ -35,8 +37,13 @@ from eeg_explorer.registry import pretraining_overlap
 
 st.set_page_config(page_title="EEG Embedding Explorer", layout="wide")
 
-NONLINEAR_METHODS = ["UMAP"]  # t-SNE deferred (DESIGN: optional/redundant with UMAP)
+NONLINEAR_METHODS = ["UMAP"]  # t-SNE not implemented (largely redundant with UMAP)
 PROJECTION_METHODS = NONLINEAR_METHODS + ["PCA"]
+MIN_POINTS_PCA = 2  # e.g. subject grain of a 1-subject quick build
+MIN_POINTS_UMAP = 4  # UMAP's graph construction fails on tinier point sets
+# (opacity, 2D marker size, 3D marker size). Epoch grain has tens of thousands of overlapping
+# points, so they are faint and small; record/subject grain has few points, so they are solid.
+MARKER_STYLE = {"epoch": (0.15, 4, 2), "pooled": (1.0, 9, 5)}
 
 
 @st.cache_data(show_spinner=False)
@@ -70,23 +77,49 @@ def _umap_coords(
 
 
 def _color_series(values: pd.Series) -> pd.Series:
-    """Continuous labels (age, ahi) get a numeric colorbar; categorical ones get discrete colors."""
+    """Continuous labels (e.g. age, n3_pct) get a numeric colorbar; categorical ones get discrete colors."""
     numeric = pd.to_numeric(values, errors="coerce")
     return numeric if numeric.notna().all() else values.astype(str)
 
 
-def _scatter(coords, color, title: str, n_components: int):
+def _scatter(coords, color, title: str, n_components: int, granularity: str):
     df = pd.DataFrame(coords, columns=[f"dim{i + 1}" for i in range(coords.shape[1])])
     df["color"] = color.to_numpy()
-    common = dict(color="color", title=title, opacity=0.75)
-    if n_components >= 3 and coords.shape[1] >= 3:
+    opacity, size_2d, size_3d = MARKER_STYLE["epoch" if granularity == "epoch" else "pooled"]
+    common = dict(color="color", title=title, opacity=opacity)
+    is_3d = n_components >= 3 and coords.shape[1] >= 3
+    if is_3d:
         fig = px.scatter_3d(df, x="dim1", y="dim2", z="dim3", **common)
-        fig.update_traces(marker_size=3)
+        fig.update_traces(marker_size=size_3d)
     else:
         fig = px.scatter(df, x="dim1", y="dim2", **common)
-        fig.update_traces(marker_size=5)
+        fig.update_traces(marker_size=size_2d)
+    if opacity < 1:
+        _opaque_legend(fig, is_3d)
     fig.update_layout(legend_title_text="", margin=dict(l=0, r=0, t=40, b=0), height=520)
     return fig
+
+
+def _opaque_legend(fig, is_3d: bool) -> None:
+    """Plotly draws legend markers at the trace's opacity; swap in solid, empty legend proxies.
+
+    Each proxy shares its category's ``legendgroup``, so clicking a legend entry still toggles the
+    real (faint) points. Continuous labels use a colorbar, not legend entries, and are untouched.
+    """
+    for trace in list(fig.data):
+        if not trace.showlegend:
+            continue
+        trace.showlegend = False
+        proxy = dict(
+            x=[None],
+            y=[None],
+            mode="markers",
+            marker=dict(color=trace.marker.color, size=8, opacity=1),
+            name=trace.name,
+            legendgroup=trace.legendgroup,
+            showlegend=True,
+        )
+        fig.add_trace(go.Scatter3d(z=[None], **proxy) if is_3d else go.Scatter(**proxy))
 
 
 def main() -> None:
@@ -103,7 +136,7 @@ def main() -> None:
     if not encoders:
         st.error(
             f"No caches found under {root}. Run "
-            "`PYTHONPATH=src uv run python -m eeg_explorer.precompute` to build the synthetic caches."
+            "`PYTHONPATH=src uv run python -m eeg_explorer.precompute` to build them (see README)."
         )
         return
 
@@ -149,6 +182,16 @@ def main() -> None:
     c2.metric("Granularity", granularity)
     c3.metric("Embedding dim", manifest.get("embedding_dim", "?"))
 
+    with st.expander(f"Point counts per {label_attr!r} value (check for imbalance)"):
+        if pd.api.types.is_numeric_dtype(color):
+            st.write(
+                f"Continuous label: {color.notna().sum():,} points with values, "
+                f"range {color.min():g} to {color.max():g}."
+            )
+        else:
+            counts = color.value_counts().rename_axis(label_attr).reset_index(name="points")
+            st.dataframe(counts, hide_index=True)
+
     if overlaps:
         st.warning(
             f"⚠️ Pretraining overlap: the visualization dataset ({viz_dataset!r}) appears in "
@@ -161,27 +204,39 @@ def main() -> None:
             f"{encoder} pretraining = {pretraining}."
         )
 
+    if len(index) < MIN_POINTS_PCA:
+        st.info(f"Only {len(index)} point(s) at {granularity} grain — too few to project.")
+        return
+
     left, right = st.columns(2)
     with left:
         pca = _pca_coords(root_str, encoder, granularity, pooling, n_components)
         st.plotly_chart(
-            _scatter(pca, color, "PCA (linear sanity check)", n_components),
-            use_container_width=True,
+            _scatter(pca, color, "PCA (linear sanity check)", n_components, granularity),
+            width="stretch",
         )
         st.caption("PCA is deterministic; distances are meaningful. This is the honesty guardrail.")
     with right:
-        if method == "UMAP":
+        if method == "UMAP" and len(index) < MIN_POINTS_UMAP:
+            st.info(
+                f"Only {len(index)} points at {granularity} grain — too few for UMAP "
+                f"(needs {MIN_POINTS_UMAP}+). See the PCA panel."
+            )
+        elif method == "UMAP":
             coords = _umap_coords(
                 root_str, encoder, granularity, pooling, n_components, n_neighbors, min_dist
             )
-            title = f"UMAP (n_neighbors={n_neighbors}, min_dist={min_dist:g}, seed=42)"
-            note = "UMAP distances/sizes are NOT meaningful; params shown above."
+            title = f"UMAP (n_neighbors={n_neighbors}, min_dist={min_dist:g}, seed={UMAP_SEED})"
+            st.plotly_chart(
+                _scatter(coords, color, title, n_components, granularity), width="stretch"
+            )
+            st.caption("UMAP distances/sizes are NOT meaningful; params shown above.")
         else:
-            coords = pca
-            title = "PCA (secondary panel)"
-            note = "Same linear PCA as the left panel."
-        st.plotly_chart(_scatter(coords, color, title, n_components), use_container_width=True)
-        st.caption(note)
+            st.plotly_chart(
+                _scatter(pca, color, "PCA (secondary panel)", n_components, granularity),
+                width="stretch",
+            )
+            st.caption("Same linear PCA as the left panel.")
 
 
 main()

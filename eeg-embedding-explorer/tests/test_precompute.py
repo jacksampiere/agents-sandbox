@@ -1,4 +1,4 @@
-"""Gate 2 — precompute writes the full cache layout, via both the synthetic and adapter paths."""
+"""Precompute writes the full cache layout, via both the synthetic and adapter paths."""
 
 import numpy as np
 import pandas as pd
@@ -44,7 +44,7 @@ def test_build_synthetic_caches_full_layout(tmp_path, registry):
 
 def test_precompute_from_dummy_adapter(tmp_path, registry):
     adapter = dummy_adapter("cbramod", registry=registry, seed=1)
-    n_epochs, n_channels, n_times = 6, 2, 6000  # 30s @ 200Hz, 2 SHHS channels
+    n_epochs, n_channels, n_times = 6, 2, 3000  # 30s @ 100Hz, 2 Sleep-EDF channels
     raw = (
         np.random.default_rng(0).standard_normal((n_epochs, n_channels, n_times)).astype(np.float32)
     )
@@ -55,7 +55,9 @@ def test_precompute_from_dummy_adapter(tmp_path, registry):
             "subject_id": ["S00"] * n_epochs,
         }
     )
-    emb = precompute_from_adapter(adapter, raw, ["C3", "C4"], index, root=tmp_path)
+    emb = precompute_from_adapter(
+        adapter, raw, ["EEG Fpz-Cz", "EEG Pz-Oz"], 100.0, index, root=tmp_path
+    )
     assert emb.shape == (n_epochs, registry["cbramod"].embedding_dim)
     assert np.isfinite(emb).all()
 
@@ -68,8 +70,8 @@ def test_precompute_from_dummy_adapter(tmp_path, registry):
 
 def test_dummy_adapter_is_deterministic_and_correct_dim(registry):
     adapter = dummy_adapter("bendr", registry=registry, seed=7)
-    raw = np.zeros((3, 90, 7680), dtype=np.float32)  # BENDR-shaped no-op input
-    a = adapter.embed_epochs(raw, ["C3", "C4"])
-    b = adapter.embed_epochs(raw, ["C3", "C4"])
+    raw = np.zeros((3, 2, 3000), dtype=np.float32)
+    a = adapter.embed_epochs(raw, ["EEG Fpz-Cz", "EEG Pz-Oz"], 100.0)
+    b = adapter.embed_epochs(raw, ["EEG Fpz-Cz", "EEG Pz-Oz"], 100.0)
     assert a.shape == (3, 512)
     np.testing.assert_array_equal(a, b)

@@ -1,8 +1,7 @@
 """Labels — generic long-format ``(id, granularity, attribute_name, value)`` and the broadcast rule.
 
-Long-format (not fixed dashboard columns) so the store can hold arbitrary outcomes later, per the
-forward-compat note in DESIGN §6. Every label has a native granularity; it may color points at that
-grain or **broadcast down to any finer grain** (every epoch inherits its subject's age). It may not
+Long-format (not fixed dashboard columns) so new outcomes need no schema change. Every label has a
+native granularity; it may color points at that grain or **broadcast down to any finer grain** (every epoch inherits its subject's age). It may not
 be applied at a coarser grain without aggregation. The point set is fixed by the chosen grain; the
 label just recolors it.
 """

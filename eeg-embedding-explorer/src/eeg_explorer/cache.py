@@ -1,6 +1,6 @@
-"""Two-phase cache: read/write the on-disk embedding store (DESIGN §3).
+"""Two-phase cache: read/write the on-disk embedding store.
 
-Layout (the encoder key is treated as a *generic embedding-space id*, per the forward-compat note):
+Layout (the encoder key is a generic embedding-space id, so new spaces need no schema change):
 
     cache/<encoder>/epoch/embeddings.npy + index.parquet          # no pooling subdir
     cache/<encoder>/<record|subject>/<pooling>/embeddings.npy + index.parquet
@@ -19,15 +19,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
+from eeg_explorer import REPO_ROOT
 
 
 def cache_root() -> Path:
-    return Path(os.environ.get("EEG_CACHE_ROOT", _REPO_ROOT / "cache"))
+    return Path(os.environ.get("EEG_CACHE_ROOT", REPO_ROOT / "cache"))
 
 
 def labels_path() -> Path:
-    return Path(os.environ.get("EEG_LABELS_PATH", _REPO_ROOT / "labels.parquet"))
+    return Path(os.environ.get("EEG_LABELS_PATH", REPO_ROOT / "labels.parquet"))
 
 
 def _root(root: Path | str | None) -> Path:

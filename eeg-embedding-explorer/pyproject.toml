@@ -3,18 +3,20 @@ name = "eeg-embedding-explorer"
 version = "0.1.0"
 description = "Qualitative explorer for pretrained EEG foundation-model embeddings."
 requires-python = ">=3.12, <3.13"
-# Light dependency set — sufficient for the synthetic Gates 0–2 run.
-# torch + braindecode are intentionally NOT here; they are added at Gate 3 (real adapters).
 dependencies = [
-    "numpy",
-    "pandas",
-    "pyarrow",
-    "scikit-learn",
-    "numba>=0.60",
-    "llvmlite>=0.43",
-    "umap-learn",
-    "streamlit",
-    "plotly",
+    "numpy==2.4.6",
+    "pandas==3.0.3",
+    "pyarrow==24.0.0",
+    "scikit-learn==1.9.0",
+    "numba==0.66.0",
+    "llvmlite==0.48.0",
+    "umap-learn==0.5.12",
+    "streamlit==1.58.0",
+    "plotly==6.8.0",
+    "torch==2.15.0",
+    "braindecode==2.1.0",
+    "mne==1.13.2",
+    "xlrd==2.0.2",
 ]
 
 [dependency-groups]

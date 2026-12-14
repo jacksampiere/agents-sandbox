@@ -1,4 +1,4 @@
-"""Gate 2 — projections: z-score→PCA (deterministic guardrail) and seeded UMAP, fit per grain."""
+"""Projections: z-score→PCA (deterministic guardrail) and seeded UMAP, fit per grain."""
 
 import numpy as np
 import pytest

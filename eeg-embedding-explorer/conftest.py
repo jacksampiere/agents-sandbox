@@ -1,8 +1,7 @@
 """Put ``src/`` on ``sys.path`` so tests can ``import eeg_explorer``.
 
 The project uses a ``src/`` layout with ``[tool.uv] package = false`` (code is not installed).
-A root conftest keeps the fixed ``pyproject.toml`` untouched while making the package importable
-under pytest. Streamlit's ``streamlit run src/app.py`` gets ``src/`` on the path as the script dir.
+This root conftest makes the package importable under pytest. Streamlit's ``streamlit run src/app.py`` gets ``src/`` on the path as the script dir.
 """
 
 import sys

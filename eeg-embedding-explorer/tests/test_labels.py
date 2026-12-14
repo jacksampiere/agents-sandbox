@@ -1,4 +1,4 @@
-"""Gate 1 — the long-format label store and the broadcast-down rule."""
+"""The long-format label store and the broadcast-down rule."""
 
 import pytest
 

@@ -1,10 +1,9 @@
-"""Rule-based pooling up the granularity hierarchy: epoch → record → subject (DESIGN §2).
+"""Rule-based pooling up the granularity hierarchy: epoch → record → subject.
 
-Pooling is a user-selectable, cache-keyed toggle. This synthetic run enables ``mean`` (the DESIGN
-default) and ``max`` so the pooling control is a genuine multi-option toggle end to end (BUILD_SPEC
-Gate 2); CLS-token and mean+std pooling are deferred (they need per-patch model outputs — Gate 3+).
-Intra-epoch pooling (sub-windows → one 30s vector) is an *adapter* detail and lives in adapters.py,
-not here — epoch-grain embeddings arrive already pooled.
+Pooling is a user-selectable, cache-keyed toggle: ``mean`` (default) and ``max``. CLS-token and
+mean+std pooling are not implemented (they would need per-patch model outputs in the cache).
+Intra-epoch pooling (sub-windows → one 30s vector) is an *adapter* detail and lives in
+``adapters/``, not here — epoch-grain embeddings arrive already pooled.
 """
 
 from __future__ import annotations

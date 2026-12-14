@@ -2,7 +2,7 @@
 # Test-gate Stop hook for the EEG Embedding Explorer.
 # Runs the pytest suite when the agent tries to finish. If tests fail, it blocks
 # the stop and feeds the failure back so the agent keeps working. It is a no-op
-# before any tests exist (early gates) and is loop-safe.
+# when no tests exist and is loop-safe.
 #
 # Stop-hook protocol (Claude Code):
 #   - stdin: JSON with `stop_hook_active` (true if a prior Stop hook already blocked this turn)
@@ -25,7 +25,7 @@ fi
 
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 
-# No tests yet (Gate 0 / early Gate 1) → nothing to gate on.
+# No tests present → nothing to gate on.
 shopt -s nullglob
 test_files=(tests/test_*.py tests/*_test.py)
 if [ "${#test_files[@]}" -eq 0 ]; then

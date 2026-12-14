@@ -1,4 +1,4 @@
-"""Gate 2 — rule-based pooling up the granularity hierarchy."""
+"""Rule-based pooling up the granularity hierarchy."""
 
 import numpy as np
 import pytest

@@ -1,4 +1,4 @@
-"""Gate 2 — drive the dashboard headlessly and assert every control functions end to end.
+"""Drive the dashboard headlessly and assert every control functions end to end.
 
 Uses Streamlit's AppTest to flip encoder / granularity / label / pooling / projection method +
 params / 2D-3D and asserts the app runs without error each time — the honest "controls function"

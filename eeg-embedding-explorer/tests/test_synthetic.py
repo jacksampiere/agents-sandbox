@@ -1,4 +1,4 @@
-"""Gate 1 — the synthetic fixture is deterministic and carries recoverable injected structure.
+"""The synthetic fixture is deterministic and carries recoverable injected structure.
 
 PCA is run here with plain sklearn (independent of our own projections module) so the test validates
 the *fixture*, not the code that will later consume it.
