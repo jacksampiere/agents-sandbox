@@ -247,3 +247,42 @@ def test_geometry_of_a_zero_treatment_shift_is_missing_not_zero():
 def test_spread_matches_the_summed_coordinate_variance():
     v = np.array([[1.0, 0.0], [-1.0, 0.0], [0.0, 2.0], [0.0, -2.0]])
     assert contrasts.spread(v) == pytest.approx(np.sqrt(0.5 + 2.0), abs=ATOL)
+
+
+# --- the sign-flip noise floor ----------------------------------------------
+
+
+def test_sign_flip_null_recovers_a_known_noise_floor():
+    """With no real shift, the null must sit where the observed statistic sits.
+
+    16 subjects of pure noise give a mean whose norm is positive by construction. The null is
+    centred on that value, so an observed norm drawn from the same noise is unremarkable against it.
+    """
+    rng = np.random.default_rng(0)
+    pure_noise = rng.standard_normal((16, 200))
+    observed = contrasts.norm(pure_noise.mean(axis=0))
+    null = contrasts.sign_flip_null(pure_noise, np.random.default_rng(1), 2000)
+    assert null.shape == (2000,)
+    assert 0.2 < float((null >= observed).mean()) < 0.8
+
+
+def test_sign_flip_null_is_cleared_by_a_real_shift():
+    rng = np.random.default_rng(0)
+    planted = rng.standard_normal((16, 200)) + 2.0  # a shift far above the noise floor
+    observed = contrasts.norm(planted.mean(axis=0))
+    null = contrasts.sign_flip_null(planted, np.random.default_rng(1), 2000)
+    assert float((null >= observed).mean()) == 0.0
+
+
+def test_sign_flip_null_does_not_depend_on_the_signs_it_was_handed():
+    """A subject's contrast and its negation describe the same paired magnitude, so the null is the
+    same distribution either way. It is a distributional claim, not a per-draw identity: with the
+    same seed the individual draws differ, only their law is shared."""
+    rng = np.random.default_rng(2)
+    c = rng.standard_normal((16, 32))
+    flipped = c.copy()
+    flipped[3] *= -1
+    a = contrasts.sign_flip_null(c, np.random.default_rng(5), 20000)
+    b = contrasts.sign_flip_null(flipped, np.random.default_rng(6), 20000)
+    assert np.median(a) == pytest.approx(np.median(b), rel=0.03)
+    assert np.quantile(a, 0.975) == pytest.approx(np.quantile(b, 0.975), rel=0.03)

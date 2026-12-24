@@ -89,7 +89,13 @@ here on obtains its paired grid through `features.read_paired_frame`, which atta
 explicit `(subject, night)` lookup and refuses a cohort where any subject lacks exactly one night of
 each condition. Night order is never consulted: temazepam falls on night 1 for 10 of the 22 subjects.
 
-Read it as follows. If `‖D‖` is comparable to `‖M‖` and `cos(D,M)` is small, the correction has room to work and 1C is worth building. If `‖D‖ ≫ ‖M‖`, cross-lead accuracy will sit near chance unless the correction is nearly exact, and the honest finding is about the size of the lead effect rather than about medication transfer. If `cos(D,M)` is large, subtracting the lead shift necessarily removes treatment signal, and the fixed-offset rule is self-defeating regardless of how the evaluator is built.
+Read it as follows. If `‖D‖` is comparable to `‖M‖` and `cos(D,M)` is small, the correction has room to work and 1C is worth building. If `‖D‖ ≫ ‖M‖`, cross-lead accuracy will sit near chance unless the correction is nearly exact, and the honest finding is about the size of the lead effect rather than about medication transfer. If `cos(D,M)` is large, the projection variant of the correction is self-defeating, since it removes treatment signal along with the lead direction.
+
+Those three rules are necessary but not sufficient, and the run reports two further quantities that discriminate better. A fixed offset does not have to remove the whole lead shift, only to leave a residual small compared with the effect, so report **`mean ‖d_i − D‖ / ‖M‖`** — what a perfect mean correction leaves behind. And because the rule sees only a projection onto `M`, report the **contamination ratio** `mean |M·(d_i − D)| / mean |M·m_i|`: the nuisance a switched view carries after correction, against the signal a matched view carries. A ratio near or above 1 means switched views cannot be scored however the evaluator is built; a ratio well below 1 means they can, even when `‖D‖ ≫ ‖M‖`.
+
+For the **signed subtraction** — the rule actually in scope — a large `cos(D,M)` is not by itself fatal. The subtraction removes one `D` from the night difference and leaves the treatment component untouched, so it damages the score only through the residual's alignment with `M`, which the contamination ratio already measures. 1B established that the projection and the signed subtraction are not interchangeable; this is that same distinction applied to the gate.
+
+Report `‖M‖` against a **within-subject sign-flip null** as well. The norm of a mean vector is biased upward — 16 subjects in 200 dimensions give a positive norm from noise alone — so `‖M‖ > 0` is not evidence of a treatment shift until it clears that floor.
 
 This is a stopping point, not a filter on results. Record the numbers and the recommendation either way; a gate that says "do not build 1C" is a finding, and 1D consumes it exactly as it would consume accuracies.
 

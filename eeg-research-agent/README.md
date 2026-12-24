@@ -25,6 +25,7 @@ same-minus-switched gap measures sensitivity to the lead change.
 |---|---|
 | [docs/00_RESEARCH_PLAN.md](docs/00_RESEARCH_PLAN.md) | The question, what counts as evidence, how the agent will work, phase path |
 | [docs/01_DATA_AND_FEASIBILITY.md](docs/01_DATA_AND_FEASIBILITY.md) | Phase 01: data audit, numerical controls, geometry gate, baselines, decision memo |
+| [docs/FINDINGS.md](docs/FINDINGS.md) | What has been learned so far, in plain terms, one section per decision point |
 | [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) | One entry per run or decision, including failures |
 | [CLAUDE.md](CLAUDE.md) | Coding-assistant instructions and experimental-integrity rules |
 
@@ -33,10 +34,12 @@ evolution; `RESEARCH_LOG.md` holds findings and the reasoning behind consequenti
 
 ## Status
 
-Phase 01, sections 1A and 1B are complete: cohort downloaded and checksum-verified, subject split
-frozen, per-lead features built for all 44 nights, lead isolation verified, and all 35 synthetic
-numerical controls passing. The geometry gate is next; no empirical analysis has been performed.
-See [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) for results.
+Phase 01 sections 1A and 1B are complete and the geometry gate has run: cohort downloaded and
+checksum-verified, subject split frozen, per-lead features built for all 44 nights, lead isolation
+verified, all 35 synthetic numerical controls passing, and the lead-versus-treatment geometry
+measured on the 16 discovery subjects. **1C awaits a build/no-build decision**; no accuracy has been
+computed. [docs/FINDINGS.md](docs/FINDINGS.md) gives the results in plain terms;
+[docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) has the numbers, methods and caveats behind them.
 
 ## Setup
 
@@ -98,7 +101,7 @@ likewise relocates the sibling checkout. Neither needs setting for the default l
 ### 5. Tests
 
 ```bash
-uv run pytest -q                       # 117 tests, no data or weights required
+uv run pytest -q                       # 120 tests, no data or weights required
 uv run ruff check . && uv run ruff format --check .
 ```
 

@@ -1,8 +1,8 @@
 # Research log
 
-**Current status** • 1A and 1B complete. Cohort downloaded and checksum-verified (22 subjects, 44 nights); split frozen at digest `9fddb911…`, 6 reserved / 16 discovery; per-lead night vectors built for LaBraM, CBraMod and the spectral comparator; all 9 lead-isolation checks pass (`results/20261224T191045Z-1a-audit`). All 35 synthetic numerical controls pass (`results/20261224T200902Z-1b-controls`). 110 tests pass, ruff clean. **No analysis has been performed** — no contrast, geometry or accuracy number from real recordings exists yet.
+**Current status** • 1A, 1B and the geometry gate complete; **awaiting the user's build/no-build decision on 1C**. Cohort downloaded and checksum-verified (22 subjects, 44 nights); split frozen at digest `9fddb911…`, 6 reserved / 16 discovery; per-lead night vectors built for LaBraM, CBraMod and the spectral comparator; all 9 lead-isolation checks pass (`results/20261224T191045Z-1a-audit`). All 35 synthetic numerical controls pass (`results/20261224T200902Z-1b-controls`). 110 tests pass, ruff clean. **No analysis has been performed** — no contrast, geometry or accuracy number from real recordings exists yet.
 
-**Next action** • The geometry gate, using the kickoff in [01](01_DATA_AND_FEASIBILITY.md#geometry-gate--is-the-blinded-evaluation-worth-building): on discovery subjects only, compute `D`, `M`, `‖D‖/‖M‖` and `cos(D,M)` per representation with a leave-one-subject-out spread, then stop for the user's build/no-build decision on 1C. The store-to-label join it depends on is already built and tested (below).
+**Next action** • The user's decision on whether to build 1C, on the evidence in the gate entry below. The recommendation is to build it in reduced form, with the lead shift itself promoted to a reported finding rather than a nuisance.
 
 Append one short entry per run or decision, including failures. Link machine-readable artifacts instead of copying large tables here. Keep participant identifiers and secrets out of this file. To avoid bloat, periodically scan for redundancies and any info that is not relevant for future decisions.
 
@@ -228,6 +228,47 @@ Commit `57fc985`, tree dirty (1B code uncommitted at run time). Artifacts: `resu
 **Mutation-checked.** Deriving the condition from night order fails two tests; sorting the frame after reading, which silently breaks alignment with the vectors, fails the placement test. 117 tests pass, ruff clean.
 
 **Next action.** The geometry gate.
+
+## 2026-12-24 • geometry gate • run `20261224T203511Z-geometry-gate` • owner: coding assistant
+
+**Question.** Is the blinded evaluation in 1C worth building? Expected before running: an unknown `‖D‖/‖M‖`, with the spec's worry being that the lead shift dominates.
+
+**Command.** `uv run python experiments/run_geometry_gate.py`. Commit `4d83cd3`, tree dirty (gate script uncommitted at run time). Split digest `9fddb911…`, **16 discovery subjects, 64 night vectors per representation**. Reserved subjects were not read beyond the split file. **No accuracy was computed** — the script passes no scoring rule to the out-of-fold runner, so the blinded task is structurally absent, not merely unreported.
+
+**Observations.** Standardized coordinates; LOSO spread in brackets.
+
+| | LaBraM | CBraMod | Spectral |
+|---|---|---|---|
+| `‖D‖ / ‖M‖` | **16.1** [14.8–18.7] | 4.12 [3.91–4.32] | 3.65 [3.45–4.21] |
+| `cos(D, M)` | −0.076 [−0.097, −0.062] | +0.072 [−0.007, +0.111] | **+0.507** [+0.381, +0.561] |
+| `mean ‖d_i − D‖ / ‖M‖` | 3.06 | 2.24 | 1.35 |
+| contamination / signal | **1.52** | **0.51** | 0.71 |
+| subjects where contamination > signal | 75% | 12% | 25% |
+| mean `cos(m_i, M)` | +0.52 | +0.63 | **+0.81** |
+| `‖M‖` vs sign-flip null | clears (0.001) | clears (0.000) | clears (0.000) |
+| `spread(h_i) / spread(d_i)` | 0.53 | 0.94 | 0.90 |
+
+Unstandardized ratios are larger (33.6 / 6.3 / 3.9) and the cosines differ (−0.30 / +0.26 / +0.47), so the ordering survives the change of metric even though the magnitudes do not.
+
+**Interpretation.** Three findings, in order of how much they change the plan.
+
+1. **A treatment shift exists in all three representations.** Every `‖M‖` clears its within-subject sign-flip null decisively. This is the first evidence in the project that there is anything to transfer, and it is not a foregone conclusion at 16 subjects.
+2. **The lead shift is much larger — but that is the wrong number to gate on.** `‖D‖/‖M‖` is 3.6–16, yet the corrected rule does not need to remove the whole lead shift, only to leave a residual that is small *after projection onto `M`*. That contamination ratio is 0.51 for CBraMod and 0.71 for spectra, so switched views should carry real signal for both, and 1.52 for LaBraM, where they should not. The spec's `‖D‖ ≫ ‖M‖` rule, read literally, would have stopped a study that two of three representations can still support.
+3. **The lead-aware encoder is the worse one.** LaBraM carries trained position embeddings for FPZ and PZ, and it is the representation whose lead shift most overwhelms its treatment shift (contamination above signal for 12 of 16 subjects) and whose per-subject treatment directions agree least (`cos(m_i, M)` = 0.52). CBraMod, which cannot represent lead identity at all, carries the largest treatment projection. The contrast was included because it was nearly free; it is now the most agent-relevant result available.
+
+**Correction to the gate's own reading rules.** The spec said a large `cos(D, M)` makes the fixed-offset rule self-defeating. That holds for the *projection* variant, not for the signed subtraction actually in scope: subtracting one `D` from a switched view's night difference leaves the treatment component untouched, and `cos(D, M)` enters only through the residual's alignment with `M`. 1B established that the two corrections are not interchangeable; the same distinction applies here. [01](01_DATA_AND_FEASIBILITY.md#geometry-gate--is-the-blinded-evaluation-worth-building) has been revised, and the script's printed "reading" lines still apply the spec's original three regimes, which is why they flag spectra on a cosine that the contamination ratio shows is survivable.
+
+**Strongest alternative explanation.** The contamination ratio and the residual are computed with `D` and `M` fitted on all 16 discovery subjects, so they are in-sample and optimistic; out-of-fold shifts are noisier and the true contamination is worse than quoted. The LOSO spread on `‖D‖/‖M‖` and `cos(D, M)` is tight, which is reassuring but not the same guarantee. A fold-wise contamination ratio is cheap and is the obvious sensitivity check to run before committing to a build.
+
+**Counterexample to the optimistic reading.** `spread(h_i)/spread(d_i)` is 0.90–0.94 for CBraMod and spectra: the condition-by-lead interaction varies across subjects almost as much as the lead shift itself. A single subject's `h_i` cannot be separated from that subject's night noise, so this is an upper bound rather than an estimate — but if even half of it is real interaction, a *constant* offset is the wrong correction and the 1C result will understate what a stage- or condition-aware correction could do.
+
+**Remains sealed.** The 6 reserved subjects.
+
+**Artifacts.** `results/20261224T203511Z-geometry-gate/` — `geometry.parquet`, `geometry_folds.parquet` (per held-out subject), `readings.parquet`, `manifest.json`. Four earlier runs the same evening (`…203154Z`, `…203246Z`, `…203320Z`, `…203355Z`) are retained: same computation with the diagnostics added one at a time, and identical on the quantities they share.
+
+**Recommendation (coding assistant, for the user's decision).** Build 1C, reduced: keep the blinded paired task and the pre-registered endpoints, drop the optional N2-only repeat, and promote the lead shift from nuisance to reported finding. Pre-register the prediction this gate implies — LaBraM near chance on switched views, CBraMod and spectra above it, matched-lead views well above chance for all three — so 1C can falsify it rather than confirm whatever it finds.
+
+**Next action.** The user's decision. 1C is not built.
 
 ## Phase 01 handoff to the user
 

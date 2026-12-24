@@ -314,3 +314,19 @@ def geometry(lead_shift, treatment_shift) -> dict:
         "cos_lead_treatment": cos,
         "reason": reason,
     }
+
+
+def sign_flip_null(subject_contrasts, rng, n_draws: int = 2000):
+    """Noise floor for the norm of a mean shift, by flipping each subject's contrast sign.
+
+    The norm of a mean vector is biased upward: with 16 subjects in 200 dimensions, pure noise
+    produces a mean of non-zero length, so ``||M|| > 0`` is not by itself evidence of a treatment
+    shift. Negating a subject's contrast is exactly what swapping that subject's two condition
+    labels does, so the distribution of ``||mean of +/- c_i||`` is the paired null for this
+    statistic, computed without permuting anything across subjects.
+
+    Returns the ``(n_draws,)`` null norms.
+    """
+    c = np.asarray(subject_contrasts, dtype=np.float64)
+    signs = rng.choice([-1.0, 1.0], size=(n_draws, len(c)))
+    return np.linalg.norm(signs @ c / len(c), axis=1)
