@@ -53,6 +53,8 @@ For subject i, condition t in {0,1} and lead l in {0,1}, generate vectors
 
 Use 64 simulated subjects, 16 dimensions, seed 41, independent standard Gaussian subject offsets b, shared night noise n and lead-specific noise e. Start noise-free with a=1, c=2. Choose unit u and v with specified cosine using orthogonal basis vectors. The generator knows the truth. Estimation functions receive ordinary observations only.
 
+The generator is `leadshift.synthetic`; the estimators under test are `leadshift.contrasts` (pairing, fold-local standardization, contrasts, geometry) and `leadshift.evaluate` (views, the raw and corrected rules, credit, the out-of-fold runner). The separation is the control: a check passes because the arithmetic recovers a planted quantity, not because both sides share a formula.
+
 `a=1, c=2` encodes a guess that the lead shift is about twice the treatment shift. That is an assumption about the real data, not a fact, and the geometry gate below measures it. Treat these values as exercising the estimators across a plausible regime, not as calibration.
 
 | Check | Expected result |
@@ -61,10 +63,14 @@ Use 64 simulated subjects, 16 dimensions, seed 41, independent standard Gaussian
 | Cosine 0.8 | Projection orthogonal to v retains 0.6 of the treatment vector norm. Subtracting a known signed offset preserves the full effect. |
 | Parallel effects | Projection erases the effect. This is a useful failure case. |
 | Zero treatment, no noise | Corrected identical pairs tie. Undefined cosine returns missing with a reason. |
-| Zero treatment, noisy nights | Across 100 seeds with noise SD 0.5 per coordinate, inspect the mean blinded score near 0.5. Check for order leakage if systematically elevated. |
+| Zero treatment, noisy nights | Across 100 seeds with noise SD 0.5 per coordinate on both the night and the lead noise term, the mean blinded score sits near 0.5. |
 | Broken pairing | Duplicate keys, a missing lead or a held-out ID in a fit call must trigger explicit rejection or a logged exclusion. |
 
 Use float64 and absolute tolerance 1e-6 for deterministic identities. Test that swapping input order reverses the signed score and that changing held-out values cannot affect fitted parameters. Save a compact control table and test report. Stop on a failed deterministic identity. Synthetic success validates arithmetic only.
+
+Two points about how the null is read. The four views of one subject are strongly correlated, so a seed's accuracy is far noisier than its view count suggests and a hardcoded band would either raise false alarms or hide a real deviation; each null quantity is therefore banded at three standard errors of its own across-seed spread, with the spread reported alongside. Order leakage is not inferred from an elevated score at all: credit is provably invariant to presentation order, because the score is antisymmetric in the two nights and the correct answer swaps with them, so reversing every view must leave every credit bitwise unchanged. That identity is checked directly.
+
+Broken pairing has one policy, applied in `contrasts.paired_set`. Duplicate `(subject, condition, lead)` keys are always fatal: two vectors claim one cell and no silent choice between them is defensible. An incomplete grid or a non-finite vector raises by default, or — when the caller asks — drops that **whole subject** with a logged exclusion, never the single cell, since a partial subject cannot form a paired contrast.
 
 ## Geometry gate | Is the blinded evaluation worth building?
 
@@ -77,6 +83,11 @@ The blinded apparatus in 1C is a substantial build, and one cheap measurement de
 - `‖D‖ / ‖M‖` — how large the nuisance is relative to the effect.
 - `cos(D, M)` — whether removing the lead shift also removes treatment information.
 - Leave-one-subject-out spread on both, to show whether they are stable across subjects.
+
+The feature store carries no condition column — the key is held separately — so every analysis from
+here on obtains its paired grid through `features.read_paired_frame`, which attaches the label by an
+explicit `(subject, night)` lookup and refuses a cohort where any subject lacks exactly one night of
+each condition. Night order is never consulted: temazepam falls on night 1 for 10 of the 22 subjects.
 
 Read it as follows. If `‖D‖` is comparable to `‖M‖` and `cos(D,M)` is small, the correction has room to work and 1C is worth building. If `‖D‖ ≫ ‖M‖`, cross-lead accuracy will sit near chance unless the correction is nearly exact, and the honest finding is about the size of the lead effect rather than about medication transfer. If `cos(D,M)` is large, subtracting the lead shift necessarily removes treatment signal, and the fixed-offset rule is self-defeating regardless of how the evaluator is built.
 

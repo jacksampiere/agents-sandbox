@@ -33,9 +33,10 @@ evolution; `RESEARCH_LOG.md` holds findings and the reasoning behind consequenti
 
 ## Status
 
-Phase 01, section 1A is complete: cohort downloaded and checksum-verified, subject split frozen,
-per-lead features built for all 44 nights, lead isolation verified. 1B is next. See
-[docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) for results.
+Phase 01, sections 1A and 1B are complete: cohort downloaded and checksum-verified, subject split
+frozen, per-lead features built for all 44 nights, lead isolation verified, and all 35 synthetic
+numerical controls passing. The geometry gate is next; no empirical analysis has been performed.
+See [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) for results.
 
 ## Setup
 
@@ -97,7 +98,7 @@ likewise relocates the sibling checkout. Neither needs setting for the default l
 ### 5. Tests
 
 ```bash
-uv run pytest -q                       # 60 tests, no data or weights required
+uv run pytest -q                       # 117 tests, no data or weights required
 uv run ruff check . && uv run ruff format --check .
 ```
 
@@ -135,6 +136,25 @@ the run directory, so it cannot overwrite the artifacts a later analysis reads.
 
 All four output directories are gitignored: they contain derived data and the subject-condition
 mapping, neither of which belongs in version control.
+
+### 7. Run 1B
+
+```bash
+uv run python experiments/run_1b_controls.py
+```
+
+Synthetic only, about a second. It opens no recording and reads no feature store, so it cannot see
+an outcome: it checks that the contrast arithmetic recovers planted quantities, reports undefined
+ones as missing, refuses broken pairing, and scores a zero-effect null near chance. It exits
+non-zero if any deterministic identity fails.
+
+### What 1B produces
+
+| Path | Contents |
+|---|---|
+| `results/<run-id>/controls.parquet` | One row per control: expected, observed, tolerance, pass/fail |
+| `results/<run-id>/null_seeds.parquet` | Per-seed accuracies for the zero-treatment null |
+| `results/<run-id>/manifest.json` | Generator settings, seeds, tolerances, timing, control results |
 
 ## Relationship to the sibling projects
 

@@ -1,8 +1,8 @@
 # Research log
 
-**Current status** • 1A complete and reviewed. Cohort downloaded and checksum-verified (22 subjects, 44 nights); split frozen at digest `9fddb911…`, 6 reserved / 16 discovery; per-lead night vectors built for LaBraM, CBraMod and the spectral comparator; all 9 lead-isolation checks pass. Review findings corrected and the build re-run on the corrected code (`results/20261224T191045Z-1a-audit`). 60 tests pass, ruff clean. **No analysis has been performed** — no contrast, geometry or accuracy number exists yet.
+**Current status** • 1A and 1B complete. Cohort downloaded and checksum-verified (22 subjects, 44 nights); split frozen at digest `9fddb911…`, 6 reserved / 16 discovery; per-lead night vectors built for LaBraM, CBraMod and the spectral comparator; all 9 lead-isolation checks pass (`results/20261224T191045Z-1a-audit`). All 35 synthetic numerical controls pass (`results/20261224T200902Z-1b-controls`). 110 tests pass, ruff clean. **No analysis has been performed** — no contrast, geometry or accuracy number from real recordings exists yet.
 
-**Next action** • 1B, using the kickoff in [01](01_DATA_AND_FEASIBILITY.md#1b--do-the-computations-behave). `src/leadshift/contrasts.py` does not exist yet and is what 1B and the geometry gate both need.
+**Next action** • The geometry gate, using the kickoff in [01](01_DATA_AND_FEASIBILITY.md#geometry-gate--is-the-blinded-evaluation-worth-building): on discovery subjects only, compute `D`, `M`, `‖D‖/‖M‖` and `cos(D,M)` per representation with a leave-one-subject-out spread, then stop for the user's build/no-build decision on 1C. The store-to-label join it depends on is already built and tested (below).
 
 Append one short entry per run or decision, including failures. Link machine-readable artifacts instead of copying large tables here. Keep participant identifiers and secrets out of this file. To avoid bloat, periodically scan for redundancies and any info that is not relevant for future decisions.
 
@@ -150,6 +150,84 @@ Commit `3ccef77`, tree dirty (1A code uncommitted at run time). Artifacts: `resu
 **Data-flow sketch dropped** (user decision). The README, run manifest and log already record the path from EDF to night vector, nothing downstream depends on a separate diagram, and a short prose description belongs in the final report. The 1A deliverable list in [01](01_DATA_AND_FEASIBILITY.md) has been updated so the spec no longer asks for it.
 
 **Next action.** Re-run 1A on the corrected code so the stored artifacts and manifest match reviewed code, then 1B.
+
+## 2026-12-24 • 1B • numerical primitives and synthetic controls • owner: coding assistant
+
+**Question.** Does the contrast arithmetic recover planted quantities, report undefined ones as missing, and refuse broken input — before any of it touches a recording?
+
+**Built.** Three modules and one script, all synthetic-only and runnable in this project's own environment.
+
+| Module | Contents |
+|---|---|
+| `src/leadshift/contrasts.py` | `(subject, condition, lead)` pairing with explicit rejection, leave-one-subject-out folds, fold-local standardization, the `d`/`m`/`h` contrasts, mean shifts, cosine and projection with missing-value reasons, the geometry-gate summary |
+| `src/leadshift/evaluate.py` | FF/PP/FP/PF view construction with shuffled presentation, the raw and corrected scoring rules, credit, and `run_loso`, the out-of-fold runner that 1C and the geometry gate both call |
+| `src/leadshift/synthetic.py` | The generator `x(i,t,l) = b_i + t a u + l c v + n_it + e_itl`, which knows the truth the estimators are not given |
+| `experiments/run_1b_controls.py` | 35 controls: 21 deterministic identities, 9 rejection checks, 5 null bands |
+
+**Deviations from the plan in [01](01_DATA_AND_FEASIBILITY.md#1b--do-the-computations-behave), all exploratory and documented there.**
+
+1. *The null band is derived, not fixed.* A subject's four views are strongly correlated — measured agreement between FF and the other views is 68–76% under the null — so a seed's accuracy carries an across-seed SD of about 0.07, not the ~0.03 its 256 views would suggest. The spec's implicit fixed band would have produced false alarms. Each null quantity is now banded at three standard errors of its own observed spread, with the spread printed in the table.
+2. *Order leakage is proven, not inspected.* Credit cannot depend on presentation order: the signed score is antisymmetric in the two nights and the correct answer swaps with them, so credit reduces to `1{M·c_i > 0}` either way. Comparing two noisy accuracies would have been a weak test of a strong identity. The control now reverses every view and requires bitwise-identical credit. The accuracy difference is still reported, descriptively.
+3. *Broken pairing has a stated policy.* Duplicate keys are always fatal, including when dropping is permitted — two vectors claiming one cell is ambiguity, not incompleteness. An incomplete grid or non-finite vector drops the whole subject with a logged exclusion, never the single cell.
+4. *`h_i` is structurally unexposed.* `run_loso` returns no per-subject interaction term at all; the caller must obtain it as an across-subject spread, which is the only admissible reading given it is exactly identified per subject.
+
+**Verification.** 110 tests pass (50 new), ruff clean. The script was dry-verified with its writes redirected to a scratch directory so the recorded run would be the user's; the recorded run follows below and reproduced those numbers exactly.
+
+**Interpretation.** Synthetic success validates arithmetic only. Nothing here says anything about EEG, electrodes or medication, and the `a=1, c=2` setting exercises the estimators in a plausible regime rather than calibrating them — the geometry gate is what measures the real ratio.
+
+**Strongest alternative explanation to watch.** Every control is run against a generator that matches the estimators' additive model exactly. Real data can break that model in ways no synthetic check here can detect: a lead shift that varies with condition or stage, multiplicative rather than additive effects, or a treatment direction that is not shared across subjects. The 1C interaction spread and the per-subject `cos(m_i, M)` are the first measurements that can expose it.
+
+**Remains sealed.** The 6 reserved subjects. 1B reads no feature store and no split file, so no subject of either kind was touched.
+
+**Next action.** Run `experiments/run_1b_controls.py` and append the run entry.
+
+## 2026-12-24 • 1B • numerical controls • run `20261224T200902Z-1b-controls` • owner: user
+
+**Command.**
+
+```
+uv run python experiments/run_1b_controls.py
+```
+
+Commit `57fc985`, tree dirty (1B code uncommitted at run time). Artifacts: `results/20261224T200902Z-1b-controls/` — `controls.parquet`, `null_seeds.parquet`, `manifest.json`.
+
+**Expected before running.** All 21 deterministic identities at or below 1e-6; all 9 malformed inputs rejected; the five null quantities inside their 3-SE bands.
+
+**Observed — 35/35 controls pass in 0.8 s.** Identical to the dry verification, confirming the script is deterministic end to end.
+
+| Group | Result |
+|---|---|
+| Orthogonal effects (8) | `D` and `M` recovered exactly (`max abs diff 0`); the corrected cross-lead contrast at 4.4e-16; `‖D‖/‖M‖ = 2` and `cos(D,M) = 0` as planted; out-of-fold corrected accuracy 1.0 |
+| cos(u,v) = 0.8 (3) | Projection retains exactly 0.6 of the treatment norm; the signed subtraction retains all of it |
+| Parallel effects (4) | Projection erases the effect entirely; the raw rule scores **0.0** on PF views while the corrected rule scores 1.0 |
+| Zero treatment, no noise (4) | `‖M‖ = 0`, corrected tie rate 1.0, accuracy exactly 0.5, `cos(D,M)` returned missing with a reason |
+| Zero treatment, noise SD 0.5, 100 seeds (5) | Corrected 0.5068, raw 0.5050, same 0.5070, switched 0.5065 — each within one SE of chance (across-seed SD ≈ 0.07, SE ≈ 0.007, band 0.021) |
+| Estimator guards (4) | Antisymmetry, same-lead cancellation (8.9e-16), order invariance and held-out invariance all exact |
+| Broken pairing (7) | Duplicate keys fatal in both modes; missing lead and non-finite vector rejected, or the whole subject dropped with a logged exclusion; held-out id in a fit call and unknown training subject both rejected |
+
+**Interpretation.** The arithmetic behaves. The two results worth carrying forward are not pass/fail but structural: the **two corrections are not interchangeable** — when the lead and treatment directions overlap, projecting the lead direction away costs `sqrt(1 - cos²)` of the effect while subtracting the signed offset costs nothing — and with `c > a` and parallel shifts the **raw rule is systematically wrong in one switch direction**, not merely noisy. Both make the geometry gate's `cos(D,M)` the decisive number for 1C.
+
+**Strongest alternative explanation.** Every control runs against a generator that satisfies the estimators' additive model exactly, so passing cannot detect a lead shift that varies by condition or stage, a multiplicative effect, or a treatment direction that differs across subjects. The null sits ~0.006 above chance across all five quantities, which is within one standard error and tracks a single shared draw of cohorts rather than five independent signals — not evidence of leakage, but the quantity to re-check if 1C's null-like comparisons also sit high.
+
+**Counterexample to the reassurance.** The parallel case passes its controls *by confirming the method fails*. A green control table is not evidence the approach works on real data; it is evidence the code computes what it claims.
+
+**Remains sealed.** The 6 reserved subjects. 1B opened no recording, feature store or split file.
+
+**Decision.** 1B closed, no deviations from the implemented plan. Proceed to the geometry gate.
+
+**Next action.** Geometry gate on discovery subjects only: `D`, `M`, `‖D‖/‖M‖`, `cos(D,M)` and a leave-one-subject-out spread for each of the three representations, then stop for the user's decision on whether to build 1C.
+
+## 2026-12-24 • pre-gate • the condition join • owner: coding assistant
+
+**Why.** 1B builds its own key frame, so the seam between the feature store and the treatment labels was the one untested step on the path to a number. It is also the step where an error is invisible: a drug night filed as placebo inverts every contrast, and no 1B control and no 1C accuracy could reveal it.
+
+**Built.** `features.read_condition_key` and `features.read_paired_frame`. The label is attached by an explicit `(subject, night)` lookup rather than a join, so the frame cannot be reordered away from its row-aligned vectors, and a night missing from the key raises instead of becoming null. The key itself must give every subject exactly one placebo and one temazepam night; anything else blocks the treatment analysis rather than being averaged over.
+
+**Tested.** Seven tests. The load-bearing one fixes a two-subject cohort whose treatment nights run in opposite chronological order and asserts that each vector lands at the condition index, never the night index. One test pins the real key read-only — ST-02 night 1 is temazepam, 22 subjects, 22/22 balance — and reads no feature vector, so it inspects no subject's outcome, reserved or discovery. It skips where 1A has not been run.
+
+**Mutation-checked.** Deriving the condition from night order fails two tests; sorting the frame after reading, which silently breaks alignment with the vectors, fails the placement test. 117 tests pass, ruff clean.
+
+**Next action.** The geometry gate.
 
 ## Phase 01 handoff to the user
 

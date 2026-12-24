@@ -136,3 +136,70 @@ def read_night_features(root: Path | str, shard: str) -> tuple[pd.DataFrame, np.
     frame = pd.read_parquet(store_path(root, shard))
     vectors = np.stack([np.asarray(v, dtype=np.float64) for v in frame["vector"]])
     return frame.drop(columns=["vector"]), vectors
+
+
+def read_condition_key(path: Path | str) -> pd.DataFrame:
+    """Read and validate the ``(subject, night) -> condition`` key held apart from the features.
+
+    Validation is strict because a mislabelled night inverts the treatment contrast silently and no
+    downstream check can detect it: every subject must carry exactly two nights, one of each
+    condition. Night order is never assumed — in this cohort ST-02's night 1 is temazepam.
+    """
+    key = pd.read_parquet(path)
+    missing = [c for c in ("subject_id", "night", "condition") if c not in key.columns]
+    if missing:
+        raise ValueError(f"condition key at {path} is missing columns {missing}")
+    dup = key.duplicated(subset=["subject_id", "night"], keep=False)
+    if dup.any():
+        raise ValueError(
+            f"condition key has duplicate (subject, night) rows: "
+            f"{sorted({tuple(r) for r in key.loc[dup, ['subject_id', 'night']].to_numpy()})}"
+        )
+    per_subject = key.groupby("subject_id")["condition"].apply(lambda s: tuple(sorted(s)))
+    expected = ("placebo", "temazepam")
+    bad = {s: labels for s, labels in per_subject.items() if labels != expected}
+    if bad:
+        raise ValueError(f"subjects without exactly one night of each condition: {bad}")
+    return key
+
+
+def read_paired_frame(
+    feature_root: Path | str,
+    representation: str,
+    condition_path: Path | str,
+    leads=None,
+) -> tuple[pd.DataFrame, np.ndarray]:
+    """Read one representation's night vectors for both leads and attach the condition label.
+
+    Returns ``(keys frame, (M, D) vectors)`` row-aligned, ready for
+    ``leadshift.contrasts.paired_set``. The condition is attached by an explicit lookup on
+    ``(subject_id, night)`` rather than a join, so the result cannot be silently reordered away from
+    its vectors, and a night with no entry in the key raises instead of becoming null.
+
+    Returns **every** subject, reserved included. Any discovery analysis must open with
+    ``split.assert_discovery(frame["subject_id"])``.
+    """
+    from leadshift import LEADS
+
+    leads = LEADS if leads is None else leads
+    frames, vectors = [], []
+    for lead in leads:
+        frame, vecs = read_night_features(Path(feature_root) / representation, lead)
+        if not (frame["lead"] == lead).all():
+            raise ValueError(f"shard {lead!r} of {representation!r} holds rows for another lead")
+        frames.append(frame)
+        vectors.append(vecs)
+    frame = pd.concat(frames, ignore_index=True)
+    vectors = np.concatenate(vectors, axis=0)
+
+    key = read_condition_key(condition_path)
+    lookup = key.set_index(["subject_id", "night"])["condition"]
+    index = pd.MultiIndex.from_frame(frame[["subject_id", "night"]])
+    frame = frame.assign(condition=lookup.reindex(index).to_numpy())
+    unlabelled = frame.loc[frame["condition"].isna(), ["subject_id", "night"]]
+    if len(unlabelled):
+        raise ValueError(
+            f"nights absent from the condition key: "
+            f"{sorted({tuple(r) for r in unlabelled.to_numpy()})}"
+        )
+    return frame, vectors
