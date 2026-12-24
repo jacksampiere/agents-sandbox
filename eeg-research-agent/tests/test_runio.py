@@ -63,10 +63,10 @@ def test_file_sha256_matches_hashlib(tmp_path):
 
 def test_manifest_round_trips_and_stamps_identity(tmp_path, monkeypatch):
     monkeypatch.setattr(runio, "RESULTS_ROOT", tmp_path)
-    path = runio.write_manifest("testrun", {"phase": "1A", "split": {"digest": "abc"}})
+    path = runio.write_manifest("testrun", {"phase": "build", "split": {"digest": "abc"}})
     data = json.loads(path.read_text())
     assert data["run_id"] == "testrun"
-    assert data["phase"] == "1A"
+    assert data["phase"] == "build"
     assert "git" in data and "environment" in data and "written_utc" in data
 
 

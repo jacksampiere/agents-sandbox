@@ -234,6 +234,8 @@ def run_loso(
         )
 
         # One draw of presentation order per subject, shared by every rule.
+        if not rules:
+            continue
         views = make_views(held_out, rng)
         for rule in rules:
             shift = lead_shift if rule == "corrected" else None

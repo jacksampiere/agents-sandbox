@@ -1,15 +1,4 @@
-"""Per-lead features: epoch eligibility, the spectral comparator, pooling, and the feature store.
-
-This module is import-safe in both environments (it needs numpy/pandas/pyarrow/scipy and nothing
-heavier), so the extraction script can run it under the sibling's interpreter alongside torch while
-the analysis steps run it under this project's own.
-
-The analysis unit is one vector per ``(cohort, subject, night, lead, representation)``, formed by an
-equal-weight mean over that night's eligible 30-second epochs. Equal-weight mean is the only pooling
-in scope: differences of means equal means of differences, so the contrast arithmetic in
-``contrasts.py`` stays interpretable. An order statistic such as ``max`` does not commute with
-subtraction and would silently break it.
-"""
+"""Shared epoch eligibility, spectral features, night pooling and keyed storage."""
 
 from __future__ import annotations
 
@@ -126,26 +115,21 @@ def write_night_features(
     return path
 
 
-def read_night_features(root: Path | str, shard: str) -> tuple[pd.DataFrame, np.ndarray]:
-    """Read one store shard. Returns ``(keys frame, (M, D) vectors)`` row-aligned.
-
-    Returns **every** subject, reserved included — structural completeness is checked across the
-    whole roster. Any discovery analysis must therefore open with ``split.assert_discovery(...)``
-    on the returned ``subject_id`` column before computing anything.
-    """
-    frame = pd.read_parquet(store_path(root, shard))
-    vectors = np.stack([np.asarray(v, dtype=np.float64) for v in frame["vector"]])
-    return frame.drop(columns=["vector"]), vectors
+def _read(path, subjects):
+    filters = None if subjects is None else [("subject_id", "in", list(subjects))]
+    return pd.read_parquet(path, filters=filters)
 
 
-def read_condition_key(path: Path | str) -> pd.DataFrame:
-    """Read and validate the ``(subject, night) -> condition`` key held apart from the features.
+def read_night_features(root, shard, *, subjects=None):
+    """Read aligned keys and vectors, restricting rows before materializing arrays."""
+    frame = _read(store_path(root, shard), subjects)
+    vectors = np.stack(frame.pop("vector")).astype(np.float64)
+    return frame, vectors
 
-    Validation is strict because a mislabelled night inverts the treatment contrast silently and no
-    downstream check can detect it: every subject must carry exactly two nights, one of each
-    condition. Night order is never assumed — in this cohort ST-02's night 1 is temazepam.
-    """
-    key = pd.read_parquet(path)
+
+def read_condition_key(path, *, subjects=None):
+    """Each subject contributes exactly one night per condition."""
+    key = _read(path, subjects)
     missing = [c for c in ("subject_id", "night", "condition") if c not in key.columns]
     if missing:
         raise ValueError(f"condition key at {path} is missing columns {missing}")
@@ -167,32 +151,27 @@ def read_paired_frame(
     feature_root: Path | str,
     representation: str,
     condition_path: Path | str,
-    leads=None,
+    *,
+    subjects=None,
 ) -> tuple[pd.DataFrame, np.ndarray]:
-    """Read one representation's night vectors for both leads and attach the condition label.
-
-    Returns ``(keys frame, (M, D) vectors)`` row-aligned, ready for
-    ``leadshift.contrasts.paired_set``. The condition is attached by an explicit lookup on
-    ``(subject_id, night)`` rather than a join, so the result cannot be silently reordered away from
-    its vectors, and a night with no entry in the key raises instead of becoming null.
-
-    Returns **every** subject, reserved included. Any discovery analysis must open with
-    ``split.assert_discovery(frame["subject_id"])``.
-    """
+    """Attach conditions by subject and night without disturbing vector order."""
     from leadshift import LEADS
 
-    leads = LEADS if leads is None else leads
     frames, vectors = [], []
-    for lead in leads:
-        frame, vecs = read_night_features(Path(feature_root) / representation, lead)
+    for lead in LEADS:
+        frame, vecs = read_night_features(
+            Path(feature_root) / representation, lead, subjects=subjects
+        )
         if not (frame["lead"] == lead).all():
             raise ValueError(f"shard {lead!r} of {representation!r} holds rows for another lead")
+        if not (frame["representation"] == representation).all():
+            raise ValueError("Unexpected representation in shard")
         frames.append(frame)
         vectors.append(vecs)
     frame = pd.concat(frames, ignore_index=True)
     vectors = np.concatenate(vectors, axis=0)
 
-    key = read_condition_key(condition_path)
+    key = read_condition_key(condition_path, subjects=subjects)
     lookup = key.set_index(["subject_id", "night"])["condition"]
     index = pd.MultiIndex.from_frame(frame[["subject_id", "night"]])
     frame = frame.assign(condition=lookup.reindex(index).to_numpy())

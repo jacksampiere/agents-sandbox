@@ -187,3 +187,55 @@ def test_extra_sibling_channel_is_refused(monkeypatch):
 def test_lead_constants_are_self_consistent():
     assert set(LEADS) == set(LEAD_CHANNELS)
     assert len(LEADS) == 2
+
+
+def test_build_publishes_only_after_success(tmp_path, monkeypatch):
+    """Exercise the real build with synthetic records and an interrupted rerun."""
+    import sys
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    from experiments import build_features as build
+    from leadshift import data, runio
+
+    for module in (build, data):
+        monkeypatch.setattr(module, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(runio, "RESULTS_ROOT", tmp_path / "results")
+    monkeypatch.setattr(data, "CURRENT", tmp_path / "features/current")
+    monkeypatch.setattr(data, "SPLIT_PATH", tmp_path / "splits/telemetry.json")
+    records = [
+        SimpleNamespace(subject_id=f"S{i}", night=j, record_id=f"{i}-{j}")
+        for i in range(22)
+        for j in (1, 2)
+    ]
+    conditions = {(r.subject_id, r.night): ("placebo", "temazepam")[r.night - 1] for r in records}
+    adapters = {name: FakeAdapter() for name in extract.ENCODERS}
+    for adapter in adapters.values():
+        adapter.facts = SimpleNamespace(
+            embedding_dim=1,
+            sampling_rate_hz=100,
+            epoch_input_s=30,
+            patch_s=1,
+            expected_montage=None,
+        )
+    monkeypatch.setattr(extract, "telemetry_records", lambda: (records, conditions))
+    monkeypatch.setattr(extract, "load_adapters", lambda: adapters)
+    monkeypatch.setattr(extract, "encoder_weight_hashes", lambda _: {})
+    monkeypatch.setattr(extract, "preprocessing_facts", dict)
+    sample = (_epochs(), pd.DataFrame({"sleep_stage": STAGES}), SFREQ)
+    loader = SimpleNamespace(load_record=lambda _: sample)
+    monkeypatch.setitem(sys.modules, "eeg_explorer", SimpleNamespace(sleep_edf=loader))
+    build.main()
+    root, key = data.current_store()
+    split = data.read_split(data.SPLIT_PATH)
+    for rep in extract.REPRESENTATIONS:
+        assert len(data.discovery_pairs(root, key, rep, split).subjects) == 16
+
+    def interrupt(_):
+        raise RuntimeError("interrupted")
+
+    loader.load_record = interrupt
+    with pytest.raises(RuntimeError, match="interrupted"):
+        build.main()
+    assert data.current_store() == (root, key)

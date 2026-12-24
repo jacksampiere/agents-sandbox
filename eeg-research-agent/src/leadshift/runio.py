@@ -23,8 +23,8 @@ UNAVAILABLE = "unavailable"
 
 
 def new_run_id(label: str) -> str:
-    """``20261224T143000Z-1a-audit`` — sorts chronologically, names the step."""
-    stamp = datetime.now(tz=UTC).strftime("%Y%m%dT%H%M%SZ")
+    """``20261224T143000000000Z-build`` — sorts chronologically, names the step."""
+    stamp = datetime.now(tz=UTC).strftime("%Y%m%dT%H%M%S%fZ")
     return f"{stamp}-{label}"
 
 

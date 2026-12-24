@@ -1,31 +1,8 @@
-"""Lead isolation: proof that a per-lead feature vector saw only its own derivation.
-
-Both derivations come from one EDF and are cut with one hypnogram-aligned index, so they cover the
-same physical windows by construction and need no alignment audit. The risk that remains is
-*contamination*: an encoder handed one lead may still let the other influence its output through
-normalization, a scale channel, or a joint forward pass.
-
-Two checks, proving different things.
-
-:func:`check_lead_isolation` runs the **whole production path** — slice one derivation out, then
-embed — over an array whose *other* derivation has been violently corrupted, and requires bitwise
-identical output. Because the slice physically removes the other lead, this is a test of the
-pipeline *wiring* rather than of the encoder's internals: it fires if the slice ever takes the wrong
-axis or index, returns both channels, or an adapter is handed the full array. That is precisely the
-plausible mistake, and it is silent without this guard.
-
-:func:`check_leads_differ` is its complement, and catches the opposite failure: a wiring bug that
-isolates correctly but reads the *same* derivation twice would pass the test above while quietly
-making the whole study vacuous. It requires that F and P give materially different vectors.
-
-Neither check could rescue BENDR, which fails earlier and for a different reason: FPZ is not among
-the 19 channels its checkpoint accepts, so Fpz-Cz alone raises, and supplying both leads leaves its
-output unchanged from Pz-Oz alone.
-"""
+"""Check cross-lead leakage and accidental duplication on a discovery recording."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import numpy as np
 
@@ -40,14 +17,7 @@ class IsolationResult:
     detail: str
 
     def as_row(self) -> dict:
-        return {
-            "representation": self.representation,
-            "lead": self.lead,
-            "passed": self.passed,
-            "max_abs_diff": self.max_abs_diff,
-            "bitwise_identical": self.bitwise_identical,
-            "detail": self.detail,
-        }
+        return asdict(self)
 
 
 def check_lead_isolation(

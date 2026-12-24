@@ -1,4 +1,4 @@
-"""The synthetic generator for the 1B controls.
+"""The synthetic generator for numerical tests.
 
 The design document's model, with the same symbols:
 
@@ -83,7 +83,7 @@ def generate(
     lead_sd: float = 0.0,
     seed: int = SEED,
 ) -> Synthetic:
-    """Draw one synthetic cohort. Defaults are the orthogonal, noise-free case of the 1B table."""
+    """Draw one synthetic cohort. Defaults are the orthogonal, noise-free case used in tests."""
     rng = np.random.default_rng(seed)
     u, v = unit_pair(n_dims, cos_uv)
 

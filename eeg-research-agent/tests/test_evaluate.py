@@ -5,7 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from leadshift import contrasts, evaluate, synthetic
+from leadshift import contrasts, evaluate
+from tests import synthetic
 
 ATOL = 1e-6
 
@@ -184,3 +185,60 @@ def test_fold_rows_report_per_subject_alignment_and_no_interaction_term():
 def test_run_loso_rejects_an_unknown_rule():
     with pytest.raises(ValueError, match="unknown scoring rules"):
         evaluate.run_loso(_cohort().pairs, 41, rules=("magic",))
+
+
+def test_loso_fits_without_the_held_out_subject(monkeypatch):
+    """A change to subject zero must leave its fold's fitted parameters unchanged."""
+    pairs = _cohort(night_sd=0.3, lead_sd=0.2).pairs
+    first = pairs.subjects.index(min(pairs.subjects))
+    altered = pairs.x.copy()
+    altered[first, 1, 1] += 1000
+    scales, shifts = [], []
+    standardize, fit = contrasts.fit_standardizer, contrasts.fit_shifts
+
+    def record_scale(x):
+        std = standardize(x)
+        scales.append((std.mean, std.scale))
+        return std
+
+    def record_shifts(x):
+        shifts.append(fit(x))
+        return shifts[-1]
+
+    monkeypatch.setattr(contrasts, "fit_standardizer", record_scale)
+    monkeypatch.setattr(contrasts, "fit_shifts", record_shifts)
+    for cohort in (pairs, contrasts.PairedSet(pairs.subjects, altered)):
+        evaluate.run_loso(cohort, 41)
+    for params in (scales, shifts):
+        np.testing.assert_array_equal(params[0], params[len(pairs.subjects)])
+
+
+def test_null_cohorts_score_near_chance():
+    """Measure uncertainty across independent cohorts, keeping all views together."""
+    results = []
+    for seed in range(41, 141):
+        pairs = synthetic.generate(a=0, night_sd=0.5, lead_sd=0.5, seed=seed).pairs
+        views, _ = evaluate.run_loso(pairs, seed)
+        corrected = [v for v in views if v["rule"] == "corrected"]
+
+        def mean(rows):
+            return np.mean([v["credit"] for v in rows])
+
+        results.append(
+            [
+                mean(corrected),
+                mean(v for v in views if v["rule"] == "raw"),
+                mean(v for v in corrected if v["kind"] == "same"),
+                mean(v for v in corrected if v["kind"] == "switched"),
+                mean(v for v in corrected if v["treatment_first"])
+                - mean(v for v in corrected if not v["treatment_first"]),
+            ]
+        )
+    scores = np.asarray(results)
+    tolerance = np.maximum(0.005, 3 * scores.std(axis=0, ddof=1) / np.sqrt(len(scores)))
+    assert np.all(abs(scores.mean(axis=0) - [0.5, 0.5, 0.5, 0.5, 0]) <= tolerance)
+
+
+def test_zero_effect_corrected_views_all_tie():
+    views, _ = evaluate.run_loso(_cohort(a=0).pairs, 41, rules=("corrected",))
+    assert views and all(v["choice"] == "tie" and v["credit"] == 0.5 for v in views)

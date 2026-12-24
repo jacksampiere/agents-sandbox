@@ -1,7 +1,7 @@
 """The generator itself: planted geometry, reproducibility and noise structure.
 
 The controls are only meaningful if the generator plants what it claims, so its own properties are
-checked here against the model written in ``docs/01_DATA_AND_FEASIBILITY.md``.
+checked here against the model written in ``docs/01_FEASIBILITY.md``.
 """
 
 from __future__ import annotations
@@ -9,7 +9,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from leadshift import contrasts, synthetic
+from leadshift import contrasts
+from tests import synthetic
 
 ATOL = 1e-6
 

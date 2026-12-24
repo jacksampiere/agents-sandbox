@@ -1,22 +1,5 @@
-"""Contrast arithmetic: pairing, fold-local standardization, subject contrasts, shift geometry.
-
-These are the numerical primitives 1B exercises on synthetic data and 1C (and the geometry gate)
-apply to real night vectors. Nothing here knows about EEG, encoders or files: the input is a
-``(subject, condition, lead)`` grid of vectors and the output is vectors and scalars.
-
-Two conventions hold throughout, and the index order is the load-bearing one:
-
-* conditions are indexed ``t = 0`` placebo, ``t = 1`` treatment;
-* leads are indexed ``l = 0`` F (Fpz-Cz), ``l = 1`` P (Pz-Oz).
-
-So a paired array has shape ``(n_subjects, 2, 2, n_dims)`` indexed ``x[i, t, l]``, matching the
-``x(i, t, l)`` of the design document. The lead index doubles as the multiplier on the lead shift in
-the corrected scoring rule in ``evaluate.py`` — F is the reference lead and receives no correction.
-
-Fitting is fold-local by construction: every function that estimates something (``Standardizer``,
-``fit_shifts``) takes an explicitly selected subset of subjects, and ``Fold`` refuses a training set
-that contains its own held-out subject. Nothing reaches for a global mean.
-"""
+"""Paired vectors x[subject, condition, lead, coordinate]. Conditions are placebo then
+temazepam, leads F then P. F is the reference for the signed correction."""
 
 from __future__ import annotations
 
@@ -304,7 +287,7 @@ def spread(vectors) -> float:
 
 
 def geometry(lead_shift, treatment_shift) -> dict:
-    """The geometry-gate summary for one representation: norms, their ratio and ``cos(D, M)``."""
+    """The geometry summary for one representation: norms, their ratio and ``cos(D, M)``."""
     cos, reason = cosine(lead_shift, treatment_shift)
     norm_d, norm_m = norm(lead_shift), norm(treatment_shift)
     return {

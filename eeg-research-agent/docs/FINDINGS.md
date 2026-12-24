@@ -1,82 +1,60 @@
-# Findings
+[Start](../README.md) → [00 Research plan](00_RESEARCH_PLAN.md) → [01 Feasibility](01_FEASIBILITY.md) → **Findings**
 
-Results in plain terms, one section per decision point. The numbers, methods and caveats behind
-each are in [RESEARCH_LOG.md](RESEARCH_LOG.md); the design is in
-[01_DATA_AND_FEASIBILITY.md](01_DATA_AND_FEASIBILITY.md).
+# What have we learned?
 
----
+**The lead change was larger than the medication difference in every representation. For the proposed classifier, only the part pointing along the treatment direction would affect the score.**
 
-## Geometry gate — can a medication difference survive an electrode change?
+This is the first part of the feasibility study. We have measured differences between recordings. We have yet to test how often the method identifies the correct night.
 
-Run `20261224T203511Z-geometry-gate`, 16 discovery subjects. No accuracy has been computed and the
-6 reserved subjects remain sealed.
+## Can we make a fair comparison?
 
-### The question
+Yes, with one qualification. We verified all 44 recordings and their 44 hypnograms, then extracted each lead separately. All nine checks on a discovery recording passed. Changing the other lead left the features unchanged, and the two leads produced distinct vectors.
 
-Every night in this cohort records two electrode derivations at once, Fpz-Cz (F) and Pz-Oz (P). If
-a method learns what temazepam does using one derivation, does it still work when the derivation
-changes? Before building the apparatus to answer that, we measured whether the answer could be
-anything but "no".
+All 22 subjects had both nights. We pooled 38,268 sleep epochs, with 489–1,020 per night and no further losses to nonfinite values. This gave 264 vectors across two leads and three representations. All methods used the same windows, selected with shared sleep annotations. The comparison therefore assumes those annotations are available.
 
-Two quantities decide it, for each of the three representations (two frozen EEG encoders and a
-fixed spectral comparator):
+## Is there a consistent medication difference?
 
-- **Is there a drug effect at all?** The average difference between a subject's drug and placebo
-  nights has to be larger than what pure noise would produce.
-- **Does the electrode difference drown it?** Switching electrode changes a recording too. We
-  subtract the cohort's average electrode gap to cancel it, but each subject's gap differs a little
-  from that average, and the leftover competes with the drug effect.
+Across the **16 discovery subjects**, all three representations showed a larger average treatment shift than we usually saw when randomly swapping treatment and placebo labels within subjects. The observed shift was matched or exceeded in 2 of 2,000 random label assignments for LaBraM and none for the other two.
 
-### What we found
+Spectral features showed the strongest agreement in direction. For each subject we compared their treatment shift with the average learned from the other 15. The mean cosine was **0.81 for spectra**, 0.63 for CBraMod and 0.52 for LaBraM. These are alignments, not percentages of correct predictions.
 
-| | LaBraM | CBraMod | Spectral |
-|---|---|---|---|
-| Drug effect real, not noise? | yes | yes | yes |
-| Leftover electrode error vs drug signal | **1.52** | **0.51** | 0.71 |
-| Subjects agree on what the drug does | 0.52 | 0.63 | **0.81** |
+## Does the lead change overwhelm that difference?
 
-The middle row is the one that matters. **Below 1 means the drug signal is bigger than the leftover
-interference, so a comparison across electrodes should work. Above 1 means it cannot.**
+A method that subtracts the average lead difference still faces an individual mismatch. We measured the part of that mismatch along the treatment direction, where it could change the method’s answer.
 
-Three things follow.
+| Discovery measurement | LaBraM | CBraMod | Spectral |
+|---|---:|---:|---:|
+| Size of lead shift relative to treatment shift | 16.09× | 4.12× | 3.65× |
+| Alignment of average shifts (cosine) | −0.08 | 0.07 | 0.51 |
+| Residual interference relative to treatment signal | **1.52×** | **0.51×** | **0.71×** |
+| Subjects with interference larger than signal | 12/16 | 2/16 | 4/16 |
 
-1. **A drug effect exists in all three representations.** At 16 subjects this was not guaranteed.
-   It is the precondition for everything else.
-2. **The electrode gap is far larger than the drug effect — and that mostly does not matter.** The
-   raw size ratio is 3.6 to 16, which looks fatal. But the scoring rule compares nights along a
-   single direction, and most of the leftover electrode error points in directions it never looks
-   at. Two of the three representations come out usable.
-3. **The electrode-aware encoder is the worst one.** LaBraM carries trained position information
-   for both electrodes; it is the only representation where the leftover error exceeds the drug
-   signal, and its subjects agree least about what the drug does. CBraMod cannot represent which
-   electrode it saw at all, and carries the most drug signal.
+**CBraMod illustrates why size alone can mislead.** Its average lead shift was four times the treatment shift. Yet after subtracting the average lead difference, the interference along the treatment direction was about half the signal. For LaBraM it was about one and a half times the signal.
 
-### What it means
+This gives us a reason to expect differences in prediction across representations. We estimated the directions and measured the ratios on the same 16 subjects. A ratio above one can result from a few large mismatches. A ratio below one can conceal treatment shifts in the wrong direction. [The two switched comparisons](01_FEASIBILITY.md#how-the-two-switched-comparisons-work) explain why neither value decides accuracy.
 
-The study is viable, but the question has changed shape. "Does a medication difference survive an
-electrode change?" has no single answer here: it survives in some representations and not others.
-**Which representation you choose matters more than whether you correct for the electrode.** That is
-a more useful finding than the one originally sought, and it makes representation choice an object
-of study rather than a setup detail.
+<details>
+<summary>How sensitive were the measurements?</summary>
 
-### Next steps
+| Diagnostic | LaBraM | CBraMod | Spectral |
+|---|---:|---:|---:|
+| Lead/treatment size ratio, leaving one subject out | 14.82–18.66 | 3.91–4.32 | 3.45–4.21 |
+| Alignment of shifts, leaving one subject out | −0.097 to −0.062 | −0.007 to 0.111 | 0.382 to 0.561 |
+| Size ratio without standardization | 33.61 | 6.28 | 3.90 |
+| Alignment without standardization | −0.30 | 0.26 | 0.47 |
+| Mean residual length relative to treatment shift | 3.06 | 2.24 | 1.35 |
+| Spread of between-night change in lead difference relative to spread of lead shifts | 0.53 | 0.94 | 0.90 |
 
-Build the blinded evaluation (1C) in reduced form, and **write down the prediction before computing
-any accuracy**:
+The ranking by size persisted under both scalings. The ranges describe sensitivity to individual omissions, not confidence intervals. They do not measure out-of-fold interference. The lead difference also varied between nights, particularly for CBraMod and spectra relative to their between-subject variation. With one night per condition we cannot separate a treatment interaction from ordinary night variation.
 
-> LaBraM near chance when electrodes differ; CBraMod and the spectral comparator above chance;
-> all three well above chance when electrodes match.
+</details>
 
-Pre-registering that is what lets the evaluation come out wrong. Without it, any result can be
-narrated as a success after the fact.
+## What should we test next?
 
-### What could reverse this
+Our discovery-informed prediction for Phase 1C is that all three methods will perform well above chance with matching leads. After the fixed correction, we expect switched accuracy near chance for LaBraM and above chance for CBraMod and spectra. We will compare raw and corrected performance to find out how much the correction itself helps.
 
-- **The usable numbers are optimistic.** The leftover-versus-signal ratios were computed using all
-  16 subjects at once. Done properly — holding each subject out — they will be worse, possibly
-  enough to move the spectral comparator into LaBraM's unusable regime.
-- **A single fixed correction may be the wrong tool.** The electrode gap appears to shift depending
-  on the drug condition, by roughly as much as it varies between subjects. The measurement cannot
-  separate that from ordinary night-to-night noise, so it is an upper bound — but if even half of it
-  is real, 1C's results are a floor rather than an estimate, and a condition-aware correction would
-  do better.
+The same discovery subjects informed this expectation. The comparison is exploratory. We have no evidence yet that explicit electrode information explains the model differences, or that representation choice matters more than correction.
+
+**Implication for the agent study.** If conventional features transfer best, can an agent recognize that from evidence and justify when to stop using learned features? If different representations fail on different subjects, can it identify complementary information? The baseline evaluation will help us choose which question is worth pursuing before we design any tools.
+
+[Reproduce these measurements](REPRODUCIBILITY.md) · [Return to the research plan](00_RESEARCH_PLAN.md)

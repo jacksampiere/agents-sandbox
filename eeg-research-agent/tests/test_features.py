@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 import pytest
 
-from leadshift import contrasts, features
+from leadshift import contrasts, data, features
 
 SFREQ = 100.0
 N_SAMP = 3000  # 30 s
@@ -48,7 +46,7 @@ def test_welch_is_monotone_in_amplitude():
 
 
 def test_welch_matches_the_documented_estimator_settings():
-    """Pins window, overlap and detrend against the spec in 01_DATA_AND_FEASIBILITY.md.
+    """Pins window, overlap and detrend against the spec in 01_FEASIBILITY.md.
 
     The argmax and monotonicity tests above all still pass with noverlap=0, detrend='linear' or a
     2-second window, so without this the estimator settings are effectively unspecified in code.
@@ -174,7 +172,7 @@ def test_store_refuses_a_row_vector_count_mismatch(tmp_path):
 #
 # This is the seam between the feature store and the treatment labels. It is the one place where a
 # silent error inverts the whole experiment: if a drug night's vector were filed as placebo, every
-# contrast would change sign and no control in 1B, and no accuracy in 1C, could reveal it.
+# contrast would change sign. Synthetic data alone cannot verify the real label mapping.
 
 # Night 1 is placebo for ST-A and *temazepam* for ST-B, mirroring the real cohort, where temazepam
 # falls on night 1 for 10 of 22 subjects (ST-02 among them) and night 2 for the other 12.
@@ -198,7 +196,7 @@ def _tag(subject: str, night: int, lead: str) -> list[float]:
 
 
 def _write_store(root, conditions=CONDITION_FIXTURE, representation="spectral"):
-    """Write a two-subject, two-lead store plus its condition key, as the 1A script would."""
+    """Write a two-subject, two-lead store plus its condition key, as the build script would."""
     for lead in ("F", "P"):
         rows, vectors = [], []
         for subject, night, _ in conditions:
@@ -288,10 +286,12 @@ def test_a_mislabelled_shard_raises(tmp_path):
         features.read_paired_frame(tmp_path, "spectral", key)
 
 
-REAL_CONDITION_KEY = Path(__file__).resolve().parents[1] / "splits" / "telemetry_conditions.parquet"
+REAL_CONDITION_KEY = data.current_store()[1]
 
 
-@pytest.mark.skipif(not REAL_CONDITION_KEY.exists(), reason="1A has not been run on this machine")
+@pytest.mark.skipif(
+    not REAL_CONDITION_KEY.exists(), reason="features have not been built on this machine"
+)
 def test_the_real_condition_key_pins_st_02_night_1_as_temazepam():
     """Labels only — no feature vector is read, so this inspects no outcome of any subject.
 
@@ -303,3 +303,14 @@ def test_the_real_condition_key_pins_st_02_night_1_as_temazepam():
     assert key["condition"].value_counts().to_dict() == {"placebo": 22, "temazepam": 22}
     st02 = key[key.subject_id == "ST-02"].set_index("night")["condition"].to_dict()
     assert st02 == {1: "temazepam", 2: "placebo"}
+
+
+def test_discovery_loading_filters_both_key_and_vectors(tmp_path):
+    key = _write_store(tmp_path)
+    split = data.Split("telemetry", "fixture", ("ST-B",), ("ST-A",), "")
+    labels = pd.read_parquet(key)
+    labels.loc[labels.subject_id == "ST-B", "condition"] = "unavailable"
+    labels.to_parquet(key)
+    pairs = data.discovery_pairs(tmp_path, key, "spectral", split)
+    assert pairs.subjects == ("ST-A",)
+    np.testing.assert_array_equal(pairs.x[0, 1, 1], _tag("ST-A", 2, "P"))

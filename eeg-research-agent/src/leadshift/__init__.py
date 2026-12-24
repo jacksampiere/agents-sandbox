@@ -1,8 +1,4 @@
-"""Does a medication-associated EEG difference survive a change of electrode derivation?
-
-Phase 01 modules. See ``docs/01_DATA_AND_FEASIBILITY.md`` for the experimental design and
-``docs/RESEARCH_LOG.md`` for what has actually been run.
-"""
+"""Paired EEG analysis. See docs/01_FEASIBILITY.md."""
 
 from __future__ import annotations
 

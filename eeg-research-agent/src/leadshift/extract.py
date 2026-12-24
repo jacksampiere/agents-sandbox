@@ -1,13 +1,4 @@
-"""Per-lead feature extraction over the telemetry cohort.
-
-Requires the sibling project's environment, which pins torch, mne and braindecode. The sibling's
-``data/`` and ``weights/`` trees are read-only here; its ``cache/`` is deliberately **not** reused,
-because those embeddings pass both derivations through one forward pass and pool over the channel
-axis, which erases the distinction this study is built on.
-
-``eeg_explorer`` is imported inside functions so this module stays importable (and testable) under
-this project's own lighter environment.
-"""
+"""Single-lead extraction. Only the build needs the sibling’s torch environment."""
 
 from __future__ import annotations
 
@@ -104,7 +95,7 @@ def lead_features(
     """Epoch-grain features for one lead and one representation.
 
     **This is the only place a derivation is selected and represented.** ``night_vectors`` and the
-    1A isolation audit both call it, so the audit exercises the production path itself rather than a
+    build isolation audit both call it, so the audit exercises the production path itself rather than a
     copy of it — a slicing bug cannot pass the audit while corrupting the stored features.
     """
     sliced, channels = lead_epochs(epochs, lead)

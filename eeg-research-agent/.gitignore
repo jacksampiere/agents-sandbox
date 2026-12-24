@@ -1,8 +1,8 @@
 # Experiment outputs: machine-readable results, figures and manifests (see README)
 results/
 
-# Per-lead feature store, built by 1A from the sibling's read-only data tree
+# Per-lead feature store, built by build_features.py from the sibling's read-only data tree
 features/
 
-# Frozen subject split and the condition key — kept local, never committed
+# Frozen subject split — kept local, never committed
 splits/

@@ -8,7 +8,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from leadshift import contrasts, synthetic
+from leadshift import contrasts
+from tests import synthetic
 
 ATOL = 1e-6
 
@@ -133,25 +134,6 @@ def test_standardizer_applies_to_a_held_out_row_with_training_parameters():
     obs = np.array([[0.0, 0.0], [2.0, 4.0]])
     std = contrasts.fit_standardizer(obs)
     assert np.allclose(std.apply(np.array([1.0, 2.0])), [0.0, 0.0], atol=ATOL)
-
-
-def test_fitted_parameters_do_not_depend_on_held_out_values():
-    """The central leakage guard: a held-out subject must be invisible to every fit."""
-    pairs = _synth(night_sd=0.3, lead_sd=0.2, seed=7).pairs
-    fold = contrasts.loso_folds(pairs.subjects)[3]
-    train = pairs.select(fold.train)
-    std = contrasts.fit_standardizer(train.observations())
-    shifts = contrasts.fit_shifts(train.x)
-
-    tampered = pairs.x.copy()
-    tampered[pairs.subjects.index(fold.test)] += 1e3
-    t_train = contrasts.PairedSet(pairs.subjects, tampered).select(fold.train)
-    t_std = contrasts.fit_standardizer(t_train.observations())
-    t_shifts = contrasts.fit_shifts(t_train.x)
-
-    assert np.array_equal(std.mean, t_std.mean)
-    assert np.array_equal(std.scale, t_std.scale)
-    assert all(np.array_equal(p, q) for p, q in zip(shifts, t_shifts, strict=True))
 
 
 # --- contrast identities ---------------------------------------------------

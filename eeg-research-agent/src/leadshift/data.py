@@ -1,20 +1,16 @@
-"""Roster and the frozen subject split.
-
-The split is a *pre-registration* device: it must be computed from roster identifiers alone, before
-any outcome, embedding or quality summary is inspected, and never recomputed afterwards. It is
-therefore deliberately dull — a SHA-256 ordering of canonical subject ids with no inputs that could
-carry information about results.
-
-The telemetry roster is not contiguously numbered (it skips 03 and 23), so positions are taken in
-the *sorted roster*, never from subject numbers.
-"""
+"""Frozen roster, feature versions and discovery-only loading."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
+
+from leadshift import PROJECT_ROOT, contrasts, features
+
+SPLIT_PATH = PROJECT_ROOT / "splits/telemetry.json"
+CURRENT = PROJECT_ROOT / "features/current"
 
 SPLIT_VERSION = "EEG-v1"
 # Reserved for a descriptive final pilot; the remainder is discovery.
@@ -73,18 +69,8 @@ def write_split(split: Split, path: Path | str) -> Path:
     """Persist the assignment locally. Never committed — see .gitignore."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(
-            {
-                "version": split.version,
-                "cohort": split.cohort,
-                "reserved": list(split.reserved),
-                "discovery": list(split.discovery),
-                "digest": split.digest,
-            },
-            indent=2,
-        )
-    )
+    with path.open("x") as f:
+        json.dump(asdict(split), f, indent=2)
     return path
 
 
@@ -115,3 +101,39 @@ def read_split(path: Path | str) -> Split:
             f"what {SPLIT_VERSION} derives from this roster — subjects have been moved"
         )
     return split
+
+
+def freeze_split(subjects) -> Split:
+    expected = make_split(subjects)
+    if not SPLIT_PATH.exists():
+        write_split(expected, SPLIT_PATH)
+    split = read_split(SPLIT_PATH)
+    if split != expected:
+        raise ValueError("Recording roster differs from the frozen split")
+    return split
+
+
+def current_store() -> tuple[Path, Path]:
+    # The original store predates versioned builds.
+    if not CURRENT.exists():
+        return (
+            PROJECT_ROOT / "features/telemetry",
+            PROJECT_ROOT / "splits/telemetry_conditions.parquet",
+        )
+    run = CURRENT.read_text().strip()
+    return CURRENT.parent / run, PROJECT_ROOT / "results" / run / "conditions.parquet"
+
+
+def publish(run_id: str) -> None:
+    # A single atomic switch selects both the features and their condition key.
+    pending = CURRENT.with_name(f".{run_id}.tmp")
+    pending.write_text(run_id)
+    pending.replace(CURRENT)
+
+
+def discovery_pairs(root, key, representation, split):
+    frame, vectors = features.read_paired_frame(root, representation, key, subjects=split.discovery)
+    split.assert_discovery(frame.subject_id)
+    if set(frame.subject_id) != set(split.discovery):
+        raise ValueError("Feature store is missing discovery subjects")
+    return contrasts.paired_set(frame, vectors)
