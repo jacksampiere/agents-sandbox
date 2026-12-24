@@ -1,0 +1,29 @@
+[project]
+name = "eeg-research-agent"
+version = "0.1.0"
+description = "Does a medication-associated EEG difference survive a change of electrode derivation?"
+requires-python = ">=3.12, <3.13"
+dependencies = [
+    "numpy==2.4.6",
+    "pandas==3.0.3",
+    "pyarrow==24.0.0",
+    "scipy==1.18.1",
+    "matplotlib==3.11.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.uv]
+package = false
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

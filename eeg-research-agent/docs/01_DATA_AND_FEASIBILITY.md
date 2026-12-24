@@ -1,38 +1,45 @@
 # 01 | Data and feasibility
 
-Run the essential path first. If a compute job would consume the budget, time a small discovery sample and continue with spectra. This phase produces a decision memo and working numerical checks. It does not require a research agent.
+Run the essential path first. This phase produces a decision memo and working numerical checks. It does not require a research agent.
 
-## Kickoff
+Compute is not a constraint here. Measured: the full 1A build — 44 telemetry nights, both leads, both encoders and the spectral comparator — takes **4.4 minutes** in one pass (261 s, of which ~256 s is the forward passes). There is no reason to subsample or to fall back to spectra on cost grounds.
 
-> Read eeg-research-agent/CLAUDE.md and the documents under its docs directory. Conduct a high-level, read-only exploration of the existing repository, particularly eeg-embedding-explorer and simple-tool-use.
+## Decisions frozen for this phase
 
-Propose an implementation strategy for Phase 1, identifying:
+| Decision | Value |
+|---|---|
+| Cohort | Sleep Telemetry, all 22 subjects / 44 nights, downloaded and checksum-verified |
+| Split | 6 subjects reserved for a descriptive final pilot, 16 discovery |
+| Encoders | LaBraM and CBraMod, frozen; BENDR excluded (cannot embed Fpz-Cz) |
+| Comparator | Fixed Welch band powers |
+| Environment | Per-lead extraction runs in the sibling's environment; analysis runs in this project's own |
 
-- Existing infrastructure we can reuse and any gaps.
-- Assumptions in the research plan that warrant verification.
-- Opportunities to simplify or improve the proposed methodology.
-- An appropriate balance between reusable modules, reproducible
-  experiment scripts, and lightweight exploratory analysis.
-- Meaningful tradeoffs and decisions that warrant my input.
+## Scope
 
-Once we agree on an approach, we will revise the relevant design documents in place before proceeding. This includes the candidate kickoff instructions for each section below.
-
-Do not modify any files or begin implementation yet.
+1A builds and audits the inputs. 1B proves the arithmetic on synthetic data. **The geometry gate** then measures the lead shift against the treatment shift and decides whether the blinded evaluation in 1C is worth building. 1D writes the memo.
 
 ## 1A | Can we construct the comparison?
 
 ### Kickoff
 
-> Implement 1A only. Before writing any code, summarize the relevant data sources and provide any additional background information to proved the user context that is relevant to the overarching research question. Verify the input contract, lock subject splits before exploratory work, test pairing and report usable discovery coverage. Record exact commands and blockers in the log. Stop before 1B.
+> Implement 1A only. Download the missing telemetry nights and verify checksums. Lock the subject split before any exploratory work. Build per-lead features for both encoders and the spectral comparator, and prove lead isolation with the perturbation test. Report usable discovery coverage. Record exact commands and blockers in the log. Stop before 1B.
 
-1. Check the [source documentation](https://physionet.org/content/sleep-edfx/1.0.0/), ST and SC spreadsheets, checksums, EDF metadata, annotations and cache manifests. Expect 44 telemetry nights and 153 cassette nights before exclusions. Read treatment from the documented mapping. Never assume night 1 is placebo. Verify any ambiguous spreadsheet codes before pairing.
-2. Using roster IDs alone, create a deterministic split separately per cohort. Default to sorting by SHA-256 of the UTF-8 string EEG-v1|cohort|subject with canonical roster identifiers. Reserve the first six of 22 ST subjects and first 20 of 78 SC subjects for a descriptive final pilot. Use the remainder for discovery. If roster totals differ, resolve the discrepancy before freezing. Store the private assignment and manifest digest locally. Never reshuffle after exclusions. Report prior human exposure and possible encoder pretraining overlap. Do not claim a pristine holdout if subjects shaped earlier choices.
-3. A data-preparation process may check structural completeness across the roster. Return only counts for reserved data. Keep their values, labels, IDs and outcome-linked quality summaries inaccessible during discovery. Build a discovery-only view with opaque IDs. Test disjointness across people, nights, derivations and windows. Check for duplicate files and joins that multiply rows.
-4. Inspect loader, pooling, normalization and cache creation. Verify an index of cohort, person, night, lead, start time, stage, feature version and pointer. Keep the condition key separate. Confirm both leads refer to the same physical windows and that each embedding uses only its specified input. Separate output tokens from a joint encoder may still mix leads. Check one discovery recording by varying the other lead or inspecting the single-input computation path. Reject mixed or unverifiable caches for the lead comparison.
-5. Choose one compatible frozen encoder by cache coverage and runtime before comparing effects. Prefer BENDR if equally convenient; note that some enocders may struggle with only a single lead. Check sampling, units, reference, filters, scaling, window length, model version and stage alignment. If needed, re-embed a small discovery sample independently per lead into a new cache. Estimate full cost before scaling.
-6. Use the same valid 30-second scored sleep epochs for both leads within each night. Exclude wake, movement, unknown, missing and nonfinite windows. Map deep sleep stages 3 and 4 together if used. For longer model contexts, document alignment and avoid double counting. Default minimum 30 valid shared epochs per night. Log exclusions before analysis. Use scoring annotations as an explicit shared input for this pilot. They may depend on both leads, so this is a masked-feature experiment.
+1. **Complete the download.** The sibling holds only 8 of 22 telemetry subjects (16 of 44 nights). Fetch the remaining 28 ST PSG and hypnogram files into the sibling's read-only `data/sleep-edfx/` tree and verify every file against `SHA256SUMS.txt`. Read treatment assignment from the ST spreadsheet mapping, which is already parsed correctly by the sibling loader; never assume night 1 is placebo (ST-02's night 1 is temazepam). Cassette coverage stays as it is — the SC roster matters only if 1D approves the fallback, and a split rule over 78 subjects cannot be executed against a 10-subject partial download, so do not freeze one yet.
+2. **Freeze the split.** Using roster IDs alone, sort the 22 ST subjects by SHA-256 of the UTF-8 string `EEG-v1|telemetry|<subject>` and reserve the first six for a descriptive final pilot; the remaining 16 are discovery. The roster is not contiguously numbered (01, 02, 04…22, 24), so index positions in the sorted roster, never subject numbers. Store the assignment and its manifest digest locally and never reshuffle after exclusions. Record that neither encoder was pretrained on Sleep-EDF, and that the sibling's dashboard has previously been pointed at eight of these subjects — the reserved six are sealed from *this* project's analyses, which is weaker than a pristine holdout and should be described that way.
+3. **Build per-lead features.** Import the sibling's `sleep_edf` loader, `registry` and adapters rather than copying them; its caches are joint-lead and cannot be reused. For each night, embed each derivation in a separate forward pass and pool to **one vector per `(cohort, subject, night, lead, representation)`** — night grain, the analysis unit used everywhere downstream. Epoch-grain features are not persisted: re-extraction costs about four minutes, so the stage-stratified variant in 1C re-runs the build rather than paying a permanent storage and indexing cost. Hold the condition key in a separate file. Record the loader's preprocessing read from its own constants, the encoder weight SHA-256s, library versions, the sibling commit, and per-night epoch counts.
 
-**Deliver** a coverage table, split digest, cache compatibility report, sample timing, tests and a data-flow sketch. Block treatment analyses on ambiguous labels or overlap. If independent embeddings are unavailable, proceed with the spectral path and record the limitation.
+   One eligibility mask is shared by every representation and both leads: the stage mask intersected with the finite mask of all of them. Pooling each representation over its own mask would let one encoder's bad epoch shift only that representation, so F and P would average different physical windows and the difference would enter the lead shift `D` as an artefact.
+4. **Prove lead isolation by construction.** Both derivations come from one EDF and are cut with one hypnogram-aligned index, so they cover the same physical windows by construction and need no alignment audit. What does need proving is that each feature vector saw only its own lead: perturb the *other* lead's samples and assert the output is bitwise identical. This test is what disqualified BENDR — with both leads supplied its output is unchanged from Pz-Oz alone, and with Fpz-Cz alone it raises, because FPZ is not among its 19 accepted channels.
+5. **Encoders.** LaBraM and CBraMod, both frozen, both verified to accept a single lead. LaBraM has trained position embeddings for FPZ and PZ and so represents lead identity; CBraMod's channel positions are learned convolutionally with no name lookup, so it cannot represent which lead it saw. Keep both: the contrast is the point. Record sampling, units, window length, tiling and checkpoint version per encoder.
+6. **Epoch eligibility.** Use the same scored 30-second epochs for both leads within each night, dropping wake, movement, unknown, missing and nonfinite windows; R&K stages 3 and 4 merge to N3. Every telemetry night carries 800–1100 scored epochs (N2 alone 353–622), so the previously proposed 30-epoch minimum never binds — log the counts, do not gate on them. Scoring annotations are an explicit shared input for this pilot and were derived from both derivations plus EOG and EMG, so this is a masked-feature experiment, not a fully masked one. Note also that stage composition itself responds to the drug, so stage-matched pooling is a design choice with consequences rather than a neutral control.
+
+**Deliver** a coverage table with real denominators, the split digest, the lead-isolation test result and feature-build timings. Block treatment analyses on ambiguous labels or roster discrepancies. A standalone data-flow sketch is not produced: the README, the run manifest and the log already record the path from EDF to night vector, and a short prose description belongs in the final report rather than as a separate artifact.
+
+Access control for the API research agent — opaque IDs, filtered discovery views, backend enforcement — belongs in 03, where that agent first exists. Phase 01 keeps only the frozen split file and one convention, which every analysis script from the geometry gate onward must follow:
+
+> The feature store holds all 22 subjects, because structural completeness is checked across the whole roster. **Any discovery analysis opens by calling `split.assert_discovery(frame["subject_id"])`** and proceeds on the discovery rows alone. The guard raises if a reserved subject is present.
+
+The store is deliberately not filtered at read time. Reserved features must exist for the coverage audit, and one explicit line at the top of each script is easier to verify in review than an implicit filter buried in a reader.
 
 ## 1B | Do the computations behave?
 
@@ -44,7 +51,9 @@ For subject i, condition t in {0,1} and lead l in {0,1}, generate vectors
 
     x(i,t,l) = b_i + t a u + l c v + n_it + e_itl
 
-Use 64 simulated people, 16 dimensions, seed 41, independent standard Gaussian subject offsets b, shared night noise n and lead-specific noise e. Start noise-free with a=1, c=2. Choose unit u and v with specified cosine using orthogonal basis vectors. The generator knows the truth. Estimation functions receive ordinary observations only.
+Use 64 simulated subjects, 16 dimensions, seed 41, independent standard Gaussian subject offsets b, shared night noise n and lead-specific noise e. Start noise-free with a=1, c=2. Choose unit u and v with specified cosine using orthogonal basis vectors. The generator knows the truth. Estimation functions receive ordinary observations only.
+
+`a=1, c=2` encodes a guess that the lead shift is about twice the treatment shift. That is an assumption about the real data, not a fact, and the geometry gate below measures it. Treat these values as exercising the estimators across a plausible regime, not as calibration.
 
 | Check | Expected result |
 |---|---|
@@ -57,61 +66,83 @@ Use 64 simulated people, 16 dimensions, seed 41, independent standard Gaussian s
 
 Use float64 and absolute tolerance 1e-6 for deterministic identities. Test that swapping input order reverses the signed score and that changing held-out values cannot affect fitted parameters. Save a compact control table and test report. Stop on a failed deterministic identity. Synthetic success validates arithmetic only.
 
+## Geometry gate | Is the blinded evaluation worth building?
+
+### Kickoff
+
+> On discovery subjects only, compute D, M, their norms and cos(D,M) for each representation. Report the ratio ‖D‖/‖M‖ with a leave-one-subject-out spread. Recommend whether to build the 1C evaluator, and stop for my decision.
+
+The blinded apparatus in 1C is a substantial build, and one cheap measurement determines whether it can be informative. Using the per-lead night features from 1A and the contrast definitions in 1C, compute the mean lead shift `D` and the mean treatment shift `M` for each representation and report:
+
+- `‖D‖ / ‖M‖` — how large the nuisance is relative to the effect.
+- `cos(D, M)` — whether removing the lead shift also removes treatment information.
+- Leave-one-subject-out spread on both, to show whether they are stable across subjects.
+
+Read it as follows. If `‖D‖` is comparable to `‖M‖` and `cos(D,M)` is small, the correction has room to work and 1C is worth building. If `‖D‖ ≫ ‖M‖`, cross-lead accuracy will sit near chance unless the correction is nearly exact, and the honest finding is about the size of the lead effect rather than about medication transfer. If `cos(D,M)` is large, subtracting the lead shift necessarily removes treatment signal, and the fixed-offset rule is self-defeating regardless of how the evaluator is built.
+
+This is a stopping point, not a filter on results. Record the numbers and the recommendation either way; a gate that says "do not build 1C" is a finding, and 1D consumes it exactly as it would consume accuracies.
+
 ## 1C | Where does the signal break down? (about two hours)
 
 ### Kickoff
 
-> Run 1C on discovery subjects only. Evaluate the fixed spectral and available embedding baselines with subject-level cross-validation. Produce the paired figures, uncertainty summaries and failure examples. Keep all final subjects sealed. Stop after logging findings.
+> Run 1C on discovery subjects only, after the geometry gate is approved. Evaluate the fixed spectral and embedding baselines with subject-level cross-validation. Produce the paired figures, uncertainty summaries and failure examples. Keep all final subjects sealed. Stop after logging findings.
 
 ### Representations
 
-For each night and lead, average eligible epoch features with equal weights. Use the same mask for both representations. Start with raw encoder vectors under the encoder's prescribed preprocessing. For the spectral comparator, integrate Welch power per epoch in 0.5–4, 4–8, 8–12, 12–16 and 16–25 Hz bands. Use four-second Hann windows, 50% overlap, constant detrending, calibrated units and a documented positive floor before logging. Verify Nyquist and preprocessing bandwidth. Treat these bands as fixed engineering choices. Save shapes, units and valid counts. Do not tune bands on labels.
+For each night and lead, average eligible epoch features with equal weights — one vector per `(subject, night, lead)`, which is the analysis unit throughout. Equal-weight mean is the only pooling in scope; the sibling's `max` and subject-grain variants serve its dashboard and are not used here. Use the same epoch mask for both representations. Start with raw encoder vectors under the encoder's prescribed preprocessing. For the spectral comparator, integrate Welch power per epoch in 0.5–4, 4–8, 8–12, 12–16 and 16–25 Hz bands. Use four-second Hann windows, 50% overlap, constant detrending, calibrated units and a documented positive floor before logging. The 100 Hz source puts Nyquist at 50 Hz, so the 16–25 Hz band is safely in range; the loader's shared 0.3 Hz high-pass sits below the 0.5 Hz lower edge. Note for the fallback only that the telemetry headers declare a 0.03–800 Hz amplifier band while cassette declares 0–50 Hz, so the two cohorts are not directly comparable on absolute power.
+
+Treat these bands as fixed engineering choices and do not tune them on labels. They were specified in advance, and they happen to align with temazepam's known signature, which is a reason to expect the comparator to perform well rather than a licence to adjust it.
 
 ### Contrasts and geometry
 
-Write x(i,t,l) for a night vector, t=0 placebo, t=1 treatment, l=0 F, l=1 P. For each representation use leave-one-person-out folds on discovery only. Center and scale each coordinate using training observations only, dropping zero-variance coordinates. Apply the same transform to the excluded person.
+Write x(i,t,l) for a night vector, t=0 placebo, t=1 treatment, l=0 F, l=1 P. For each representation use leave-one-subject-out folds on discovery only. Center and scale each coordinate using training observations only, dropping zero-variance coordinates. Apply the same transform to the excluded subject.
 
     d_i = mean over t of [x(i,t,1) - x(i,t,0)]
     m_i = mean over l of [x(i,1,l) - x(i,0,l)]
     h_i = [x(i,1,1) - x(i,1,0)] - [x(i,0,1) - x(i,0,0)]
     D, M = training-subject means of d_i, m_i
 
-Measure transferable direction with cos(d_i,D) and cos(m_i,M) on excluded people. Report cos(D,M), shift norms and the size of the interaction h_i relative to d_i. A large interaction questions a constant correction. Missing directions require a flag. Never average vectors from different fold-specific coordinate systems. Use excluded-person labels only for scoring and post-prediction diagnostics.
+Measure transferable direction with cos(d_i,D) and cos(m_i,M) on excluded subjects. Report cos(D,M), shift norms and the size of the interaction h_i relative to d_i. A large interaction questions a constant correction. Missing directions require a flag. Never average vectors from different fold-specific coordinate systems. Use excluded-subject labels only for scoring and post-prediction diagnostics.
+
+With one night per condition and two leads, h_i is exactly identified and has no residual degrees of freedom, so a single subject's h_i cannot be separated from that subject's night noise. Report it only as an across-subject variance decomposition — the spread of h_i relative to the spread of d_i — never as a per-subject estimate of interaction.
 
 ### Blinded paired task
 
-For each excluded person construct FF, PP, FP and PF views, where letters index placebo and treatment leads **inside the evaluator only**. Shuffle presentation independently using recorded random seeds. Strip condition, chronology, original filenames and assignment names. Give a scorer only the two feature vectors and their lead IDs. Score each view independently.
+For each excluded subject construct FF, PP, FP and PF views, where letters index placebo and treatment leads **inside the evaluator only**. Shuffle presentation independently using recorded random seeds. Strip condition, chronology, original filenames and assignment names. Give a scorer only the two feature vectors and their lead IDs. Score each view independently.
 
 - Raw rule selects the night with larger dot product with M.
 - Corrected rule first subtracts l D from each night vector and applies the same score. For equal leads the subtraction must cancel.
 - When M is zero or scores tie within numerical tolerance, award half credit. Report missing data separately. Do not infer treatment from the lead or position.
 
-Average FF and PP correctness within person for same-lead accuracy. Average FP and PF for switched accuracy. Report the same-minus-switched gap and corrected-minus-raw switched gain. Compare like-for-like subjects across representations. Show both assignment directions separately to catch shortcuts.
+Average FF and PP correctness within subject for same-lead accuracy. Average FP and PF for switched accuracy. Report the same-minus-switched gap and corrected-minus-raw switched gain. Compare like-for-like subjects across representations. Show both assignment directions separately to catch shortcuts.
 
-**Deliver** one row per discovery person per method, a paired accuracy plot, a geometry plot of individual alignment values and a compact table of gap and gain. Show denominators and missingness. Resample whole people with all their views together for 2,000 paired bootstrap draws, seed 41. Report 2.5th and 97.5th percentiles as descriptive variability of fixed out-of-fold scores. Overlapping training sets and selection uncertainty limit inference. Include a sensitivity check dropping each person's score in turn. Avoid significance claims.
+**Deliver** one row per discovery subject per method, a paired accuracy plot, a geometry plot of individual alignment values and a compact table of gap and gain. Show denominators and missingness. Resample whole subjects with all their views together for 2,000 paired bootstrap draws, seed 41. Report 2.5th and 97.5th percentiles as descriptive variability of fixed out-of-fold scores. Overlapping training sets and selection uncertainty limit inference. Include a sensitivity check dropping each subject's score in turn. Avoid significance claims.
 
-**Optional only if time permits.** Repeat within N2 on subjects meeting the same minimum there. Compare retained subjects under both masks. Flag changes as exploratory. Stage composition can itself reflect treatment. Do not fit an elaborate correction or sweep encoders.
+**Optional only if time permits.** Repeat within N2 only, which every telemetry night supports comfortably. Compare the same subjects under both masks. Flag changes as exploratory. Stage composition itself reflects treatment, so an N2-only result is not a cleaner version of the all-stage result — it answers a different question. Do not fit an elaborate correction or sweep encoders.
 
 ## 1D | Decide what 02 should contain
 
 ### Kickoff
 
-> Read the 1A–1C artifacts. Write a one-page decision memo with actual denominators, estimates, uncertainty, a counterexample and the simplest plausible explanation. Recommend one target, a minimal tool list and a fixed baseline. Identify what evidence might reverse the recommendation. Update the log and wait for me. Do not draft 02 or open the final set.
+> Read the 1A, 1B, geometry-gate and 1C artifacts. Write a one-page decision memo with actual denominators, estimates, uncertainty, a counterexample and the simplest plausible explanation. Recommend one target, a minimal tool list and a fixed baseline. Identify what evidence might reverse the recommendation. Update the log and wait for me. Do not draft 02 or open the final set.
 
 | Discovery pattern | Recommendation for 02 |
 |---|---|
-| Same-lead performance looks promising, switching hurts, correction helps across people | Keep medication task. Provide paired cohort selection, contrast estimation, vector arithmetic and subject resampling. Compare with the fixed offset rule. |
+| Same-lead performance looks promising, switching hurts, correction helps across subjects | Keep medication task. Provide paired cohort selection, contrast estimation, vector arithmetic and subject resampling. Compare with the fixed offset rule. |
 | Offset fails and shift varies by stage or condition | Investigate a specific interaction with enough paired support. Add stratification only if the data support it. |
-| Spectra transfer better than embeddings | Keep spectra as a serious comparator. Ask whether representations add any incremental evidence. |
+| Lead shift dominates the treatment shift, or the two are nearly parallel | The empirical problem is the lead shift itself, not medication transfer. Reframe around characterizing and correcting it, and say plainly that the medication task is not recoverable at this sample size. |
+| Lead-aware and lead-blind encoders behave differently | That difference is the most agent-relevant finding available. Make representation choice an explicit object of investigation in 02. |
+| Spectra transfer better than embeddings | Expected, given the band–drug alignment. Keep spectra as the primary comparator and ask whether representations add any incremental evidence over it. |
 | Little switch penalty or a trivial rule solves the task | Report the simple result. Require an unresolved failure before adding agent complexity. |
 | Both representations are inconclusive even with matching leads | Check labels, pairing and controls. Recommend the SC fallback if there is no practical treatment evaluation. A weak pilot cannot prove no drug effect. |
-| Conclusions hinge on one person or controls fail | Mark unresolved. Fix the smallest identified issue before expanding scope. |
+| Conclusions hinge on one subject or controls fail | Mark unresolved. Fix the smallest identified issue before expanding scope. |
 
 Do not select a route from a single accuracy threshold. Use direction, consistency, uncertainty and cost. State which operations let the agent test competing hypotheses and which would simply give it the answer.
 
 ### Fallback contract if approved
 
-Use SC discovery pairs only. Observe F on night one and P on night two. Predict the F-to-F change with F on night two hidden. Compare the raw P2 minus F1 with P2 minus D minus F1, where D is the average P-minus-F offset estimated on other people. Include a zero-change baseline. The evaluator computes RMSE per feature against F2 minus F1 in training-standardized coordinates, then averages across people. Reverse leads as a sensitivity check, changing the offset sign. Check if a stable average lead difference already solves the reconstruction. The target includes measurement error and says nothing about medication.
+Use SC discovery pairs only. Observe F on night one and P on night two. Predict the F-to-F change with F on night two hidden. Compare the raw P2 minus F1 with P2 minus D minus F1, where D is the average P-minus-F offset estimated on other subjects. Include a zero-change baseline. The evaluator computes RMSE per feature against F2 minus F1 in training-standardized coordinates, then averages across subjects. Reverse leads as a sensitivity check, changing the offset sign. Check if a stable average lead difference already solves the reconstruction. The target includes measurement error and says nothing about medication.
 
 ### Optional independent review prompt
 
