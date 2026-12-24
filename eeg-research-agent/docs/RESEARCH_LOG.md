@@ -1,6 +1,8 @@
 # Research log
 
-**Current status** • 1A complete. Cohort verified, split frozen, per-lead features built for all 44 nights, lead isolation verified. Next action is 1B.
+**Current status** • 1A complete and reviewed. Cohort downloaded and checksum-verified (22 subjects, 44 nights); split frozen at digest `9fddb911…`, 6 reserved / 16 discovery; per-lead night vectors built for LaBraM, CBraMod and the spectral comparator; all 9 lead-isolation checks pass. Review findings corrected and the build re-run on the corrected code (`results/20261224T191045Z-1a-audit`). 60 tests pass, ruff clean. **No analysis has been performed** — no contrast, geometry or accuracy number exists yet.
+
+**Next action** • 1B, using the kickoff in [01](01_DATA_AND_FEASIBILITY.md#1b--do-the-computations-behave). `src/leadshift/contrasts.py` does not exist yet and is what 1B and the geometry gate both need.
 
 Append one short entry per run or decision, including failures. Link machine-readable artifacts instead of copying large tables here. Keep participant identifiers and secrets out of this file. To avoid bloat, periodically scan for redundancies and any info that is not relevant for future decisions.
 
@@ -145,7 +147,7 @@ Commit `3ccef77`, tree dirty (1A code uncommitted at run time). Artifacts: `resu
 
 **Verification.** 60 tests pass, ruff clean. Two smoke runs (`20261224T190659Z-1a-smoke`, `20261224T190800Z-1a-smoke`) exercise the corrected script against real recordings, including the guard firing when no discovery subject is reached. Isolation passes through the production path for all six representation/lead combinations.
 
-**Still open.** The 1A deliverable list names a data-flow sketch, which has not been produced in any form.
+**Data-flow sketch dropped** (user decision). The README, run manifest and log already record the path from EDF to night vector, nothing downstream depends on a separate diagram, and a short prose description belongs in the final report. The 1A deliverable list in [01](01_DATA_AND_FEASIBILITY.md) has been updated so the spec no longer asks for it.
 
 **Next action.** Re-run 1A on the corrected code so the stored artifacts and manifest match reviewed code, then 1B.
 
