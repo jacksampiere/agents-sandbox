@@ -2,7 +2,7 @@
 
 # What happens when the EEG lead changes?
 
-Phase 1 asks whether the agent will have a tractable problem with meaningful choices left to make. We used known labels to measure how the recordings change. In **Phase 1C**, we plan to hide the labels and test whether a simple classifier can identify the treatment night. The research agent comes later.
+Phase 1 asks whether the agent will have a tractable problem with meaningful choices left to make. We used known labels to measure how the recordings change. In **Phase 1C**, we hid the labels from the scorer and tested whether a simple classifier can identify the treatment night. The research agent comes later.
 
 ## Follow one subject
 
@@ -53,9 +53,9 @@ We standardize each coordinate using the relevant fitting subjects and drop cons
 - **Direction.** Cosine measures alignment. A value near 1 means similar directions, 0 means perpendicular and −1 means opposite. A zero-length vector has no direction. We compared $D$ with $M$. We also asked whether each subject’s treatment shift pointed the same way as the average for the other 15 discovery subjects. For example, we set aside subject A, estimated the scaling and $M$ from the other 15, then measured the cosine between A’s shift and that $M$. We repeated this for all 16. The six reserved subjects never enter these folds.
 - **Variation.** The lead difference may change between nights. Call the treatment-night lead difference minus the placebo-night lead difference $h_i$. Compare its spread across subjects with that of $d_i$, using the square root of summed coordinate variances. This combines any interaction with night-to-night noise.
 
-## Planned prediction experiment (1C)
+## Prediction experiment (1C)
 
-**Can we use the average treatment shift to pick the treatment night for a new subject?** We have implemented the scoring rules and tested them on synthetic data. We have yet to score real night pairs.
+**Can we use the average treatment shift to pick the treatment night for a new subject?** We tested both rules on synthetic data and then evaluated all three representations in discovery.
 
 ### What gets fitted?
 
@@ -65,16 +65,16 @@ This gives us a simple linear classifier. Its weights are the entries of $M$, ca
 
 ### How does the classifier choose?
 
-Suppose the classifier receives a standardized vector $x$ for each night, together with its lead name. It scores each night and picks the higher score. We plan to compare two versions.
+Call the two nights A and B in the order presented. The classifier sees one standardized vector per night and its lead name. Let $\Delta = x_B - x_A$ be the observed difference. We project it onto the medication direction $M$ learned from the other 15 subjects.
 
-| Rule | Score for an F recording | Score for a P recording |
-|---|---|---|
-| Raw | $M \cdot x$ | $M \cdot x$ |
-| Corrected | $M \cdot x$ | $M \cdot (x-D)$ |
+| Rule | Score |
+|---|---|
+| Raw | $\Delta \cdot M$ |
+| Corrected | $(\Delta - \ell D) \cdot M$ |
 
-The dot means **dot product**. Multiply corresponding coordinates and sum them to get one number. A higher score means the recording lies farther along the average treatment direction.
+A positive score favors B as the medication night. A negative score favors A. The dot product multiplies corresponding coordinates and sums them.
 
-The correction subtracts the typical P-minus-F difference from P recordings to put them on approximately the same footing as F. If P usually adds 3 score units, the correction subtracts 3 from a P score. When both nights use P, both scores fall by 3 and the choice stays the same. When only one night uses P, the choice can change.
+For the correction, $\ell$ is +1 for F → P, −1 for P → F and 0 for matching leads, in presentation order. Subtracting $\ell D$ removes the expected change from switching leads. When both nights use the same lead, the rules agree.
 
 ### How the two switched comparisons work
 
@@ -96,14 +96,12 @@ For the descriptive geometry in [Findings](FINDINGS.md), we estimated $M$ and $D
 
 </details>
 
-### How we will evaluate predictions
+### How we evaluated predictions
 
-Repeat for all 16 discovery subjects. Present each pair separately in independently shuffled order using recorded seeds. Keep labels, chronology, filenames and other views outside the scorer. Use the same pairs for both rules. Award half credit for a tie within 10⁻¹² or an absent treatment direction.
+We repeated the fit for all 16 discovery subjects. Each pair was presented separately in independently shuffled order (seed 41), with the same presentation across methods. The scorer saw no labels, chronology, filenames or other views. A tie within 10⁻¹² or an absent treatment direction earned half credit.
 
-**Primary score** is mean switched-lead accuracy, averaging the two diagonals within subject first. Chance is 0.5. Report both switch directions, matched-lead accuracy, the matched-minus-switched gap and corrected-minus-raw switched gain. Compare the same subjects across methods and report exclusions.
+The **primary score** was mean switched-lead accuracy, averaging the two diagonals within subject first. Chance is 0.5. We also measured each switch assignment, matched accuracy, the matched-minus-switched gap, corrected-minus-raw switched gain and each encoder’s switched difference from spectra under the same rule.
 
-Show subject scores and paired plots. Resample whole subjects with all their scores together (2,000 draws, seed 41). Report the 2.5th and 97.5th percentiles and check sensitivity to dropping each subject’s score. These describe variability of fixed out-of-fold scores. Training sets overlap and the discovery results informed our expectations.
-
-Stop after interpreting the fixed baselines. If spectra win, ask what evidence would justify adding representations. If every method struggles, investigate whether the target is measurable before expanding the toolkit. A repeat-night reconstruction task on the separate Sleep Cassette cohort remains a possible fallback requiring a new decision.
+We resampled whole subjects with all their scores together (2,000 draws, seed 41). We used the 2.5th and 97.5th percentiles and checked sensitivity to dropping each subject’s scores in turn. Both describe variability of fixed out-of-fold scores. Training sets overlap and the discovery results informed our expectations.
 
 **Next** · [What the recordings showed](FINDINGS.md)

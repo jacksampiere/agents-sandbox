@@ -1,5 +1,6 @@
-# Experiment outputs: machine-readable results, figures and manifests (see README)
-results/
+# Private run history, including legacy timestamped directories
+/runs/
+/results/[0-9]*/
 
 # Per-lead feature store, built by build_features.py from the sibling's read-only data tree
 features/

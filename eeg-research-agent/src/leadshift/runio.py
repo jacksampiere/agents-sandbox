@@ -1,6 +1,6 @@
 """Run identity and provenance.
 
-Every experiment writes ``results/<run-id>/manifest.json`` recording enough to reconstruct what
+Every experiment writes ``runs/<run-id>/manifest.json`` recording enough to reconstruct what
 produced a number: commit and dirty state, environment, input hashes, encoder and preprocessing
 versions, split digest, seeds, exclusions and timing. Reruns get fresh ids; nothing is overwritten.
 """
@@ -18,7 +18,7 @@ from pathlib import Path
 
 from leadshift import PROJECT_ROOT
 
-RESULTS_ROOT = PROJECT_ROOT / "results"
+RUNS_ROOT = PROJECT_ROOT / "runs"
 UNAVAILABLE = "unavailable"
 
 
@@ -29,7 +29,7 @@ def new_run_id(label: str) -> str:
 
 
 def run_dir(run_id: str) -> Path:
-    d = RESULTS_ROOT / run_id
+    d = RUNS_ROOT / run_id
     d.mkdir(parents=True, exist_ok=True)
     return d
 

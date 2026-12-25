@@ -1,0 +1,7 @@
+representation,rule,both_correct,one_correct,neither_correct,any_tie
+cbramod,corrected,12,4,0,0
+cbramod,raw,9,7,0,0
+labram,corrected,4,12,0,0
+labram,raw,3,13,0,0
+spectral,corrected,11,5,0,0
+spectral,raw,2,14,0,0

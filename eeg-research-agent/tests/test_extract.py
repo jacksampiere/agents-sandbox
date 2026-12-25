@@ -201,7 +201,7 @@ def test_build_publishes_only_after_success(tmp_path, monkeypatch):
 
     for module in (build, data):
         monkeypatch.setattr(module, "PROJECT_ROOT", tmp_path)
-    monkeypatch.setattr(runio, "RESULTS_ROOT", tmp_path / "results")
+    monkeypatch.setattr(runio, "RUNS_ROOT", tmp_path / "runs")
     monkeypatch.setattr(data, "CURRENT", tmp_path / "features/current")
     monkeypatch.setattr(data, "SPLIT_PATH", tmp_path / "splits/telemetry.json")
     records = [

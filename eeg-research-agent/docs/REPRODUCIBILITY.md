@@ -68,13 +68,29 @@ Tests use synthetic signals and adapters. One label check runs only with a local
 
 ## 6. Check the outputs
 
-Each command that generates results prints its own `results/<run-id>/` directory. Its manifest records the Git state, environment, inputs and settings. Keep these generated files local. See [Findings](FINDINGS.md) for the aggregate reference values.
+Each command that generates results prints its own `runs/<run-id>/` directory. Its manifest records the Git state, environment, inputs and settings. Keep these generated files local. See [Findings](FINDINGS.md) for the aggregate reference values.
 
 | Output | What to check |
 |---|---|
 | `splits/telemetry.json` | Frozen before extraction. Reused on reruns. Digest starts with `9fddb911`. |
 | Build · `conditions.parquet`, `coverage.parquet`, `isolation.parquet` | 44 labeled nights, 38,268 pooled epochs and nine passing isolation checks. |
-| `features/<build-id>/<representation>/<lead>.parquet` | Six files with 44 vectors each. Keep the corresponding build directory under `results/` for its condition key. |
+| `features/<build-id>/<representation>/<lead>.parquet` | Six files with 44 vectors each. Keep the corresponding build directory under `runs/` for its condition key. |
 | Geometry · `geometry.parquet`, `geometry_folds.parquet` | Three summary rows and 48 fold rows for 16 discovery subjects. No classification scores. |
 
 A successful build updates `features/current` to select its feature store and condition key together. Until the first versioned build, existing installations use `features/telemetry/` and `splits/telemetry_conditions.parquet`. To repeat only the statistical analysis on the active features, run `uv run python experiments/geometry.py`.
+
+## 7. Run discovery prediction and generate figures
+
+From `eeg-research-agent/` with the active feature store, run `uv run python experiments/predict.py`. The command prints the path to a new `runs/<run-id>-predict/` directory.
+
+- `accuracy.png` compares matched and switched accuracy and separates the two switch assignments. `subjects.png` pairs raw and corrected scores by subject.
+- `subjects.csv` gives credit on each comparison. FP means placebo on F and medication on P, regardless of presentation order. `switch_counts.csv` groups subjects by the number of correct switch assignments, counting anyone with a tie separately.
+- `summary.csv` reports means, bootstrap percentiles and the range after omitting one subject’s fixed scores at a time. The gap is matched minus switched. Gain is corrected minus raw switched accuracy. The encoder comparison subtracts spectral switched accuracy under the same rule.
+- `views.parquet` records each prediction. The scorer stores first minus second in `signed`, the opposite sign to B minus A in the study. The evaluator orients `margin` so positive favors medication. Both use the same tie tolerance.
+- `manifest.json` records the split digest, inputs, settings and seeds.
+
+## 8. Publish reviewed results
+
+Normal runs leave the [published evidence](../results/) unchanged. After reviewing the latest completed geometry and prediction runs, run `uv run python experiments/publish.py`. It prints both selections, checks that they use the same inputs and frozen split, and refreshes the aggregate tables, figures and provenance. The subject plot uses row numbers. Review the changes alongside [Findings](FINDINGS.md) and commit them together.
+
+Keep the full `runs/` archive local. If upgrading an older checkout with timestamped folders in `results/`, move those folders intact into `runs/` before using the existing feature store. Historical manifests retain their original paths.

@@ -2,17 +2,166 @@
 
 # What have we learned?
 
-**The average lead shift was larger than the average medication shift in all three representations.** How much it could distort a prediction depends on how far it points along the medication direction.
+**Five simple measurements of EEG power identified the medication night every time when both nights used the same lead.** When we switched leads, accuracy fell from 100% to 56%. A simple correction brought it back to 84%, just one correct prediction behind CBraMod, the best-performing pretrain EEG encoder in this study.
 
-We measured these shifts using known labels. The prediction rules below explain why the measurements matter. We have yet to test how often either rule identifies the medication night for a new subject.
+## What do FF, PP, FP and PF mean?
 
-## Can we make a fair comparison?
+Each subject spent one night on placebo and one on temazepam. Two EEG leads recorded both nights at the same time. **F** represents the Fpz-Cz channel, and **P** represents Pz-Oz.
 
-Yes, with one qualification. We verified all 44 recordings and their 44 hypnograms, then extracted each lead separately. All nine checks on a discovery recording passed. Changing the other lead left the features unchanged, and the two leads produced distinct vectors.
+We can show the classifier one lead from each night and ask which night involved medication. That gives us four ways to ask the same question about the same two nights.
+
+| Code | Placebo night | Medication night | What changes? |
+|---|---|---|---|
+| FF | F | F | Both nights use F |
+| PP | P | P | Both nights use P |
+| FP | F | P | Only the medication night uses P |
+| PF | P | F | Only the medication night uses F |
+
+The first letter means placebo, and the second means medication. We use these codes to report results. The classifier sees each pair in random order, without the code or the answer.
+
+## How often did the rules identify the medication night?
+
+For each of 16 subjects, we used the other 15 to learn how recordings typically differed between placebo and medication. We then asked whether the observed difference between the two nights pointed in that learned direction. We repeated this using power in five frequency bands (spectral features) and features from two pretrained EEG encoders, CBraMod and LaBraM.
+
+### Constant leads
+
+| Features | Both nights on F (FF) | Both nights on P (PP) | Overall accuracy |
+|---|---:|---:|---:|
+| Spectral | 16/16 | 16/16 | 100% |
+| CBraMod | 16/16 | 15/16 | 96.9% |
+| LaBraM | 16/16 | 9/16 | 78.1% |
+
+- All three methods got every comparison right on F.
+- Spectral features also got every comparison right on P. CBraMod missed one.
+- **LaBraM missed seven on P**, even though the lead stayed the same. The cause is unknown.
+
+### Switched leads, no correction
+
+| Features | Medication on P (FP) | Medication on F (PF) | Overall accuracy |
+|---|---:|---:|---:|
+| Spectral | 16/16 | 2/16 | 56.3% |
+| CBraMod | 16/16 | 9/16 | 78.1% |
+| LaBraM | 5/16 | 14/16 | 59.4% |
+
+**How can spectra get 16 right one way and only 2 the other?** For 14 of the 16 subjects, the classifier picked whichever night used P, meaning the channel signature outweighed any medication-induced differences.
+
+**CBraMod** also favored P, though less strongly. All seven errors came when the medication night used F. **LaBraM** favored F. Its errors mostly went the other way.
+
+## Can a simple correction help?
+
+We estimated how much switching from F to P typically changed the features for the other 15 subjects. We subtracted the expected lead change from the observed difference between nights, then made the prediction again.
+
+| Features | Before correction | After correction | Gain in percentage points |
+|---|---:|---:|---:|
+| Spectral | 18/32 (56.3%) | 27/32 (84.4%) | +28.1 |
+| CBraMod | 25/32 (78.1%) | 28/32 (87.5%) | +9.4 |
+| LaBraM | 19/32 (59.4%) | 20/32 (62.5%) | +3.1 |
+
+Each subject contributed two switched comparisons. The correction made no difference when both nights used the same lead.
+
+- **Spectral features benefited most.** With medication on F, correct classifications jumped from 2 to 13. With medication on P, they fell from 16 to 14. The strong preference for P largely disappeared.
+- **CBraMod improved for four subjects and got worse for one.** Its lead over spectra shrank from seven correct answers to one.
+- **LaBraM improved for four subjects and got worse for three.** Correction reversed which lead it favored, with little change in overall accuracy.
+
+![Accuracy before and after correction. The last two panels separate switches by which lead recorded the medication night.](../results/prediction/accuracy.png)
+
+### Why doesn’t the correction work for everyone?
+
+Suppose switching to P typically adds five points to the score that favors medication. We subtract five. If the switch actually added eight for one subject, three points remain. If it added only two for someone else, we took away three too many.
+
+Those three points can still change the answer when the difference between nights is small. Our earlier measurements suggested that LaBraM would have the most trouble here. After correction, it got both switches right for just 4 of 16 subjects.
+
+<details>
+<summary>What we expected and how the predictions compared</summary>
+
+We expected all three methods to do well with matching leads. LaBraM’s difficulty on P was a surprise. As expected, raw CBraMod was the least sensitive to which night used P, though the difference was still 7 correct answers out of 16.
+
+We expected corrected spectra and CBraMod to beat chance, and LaBraM to stay near 50%. LaBraM reached 62.5%. For every method, everyone got at least one switch right. There were no ties or exclusions.
+
+The gap is matched accuracy minus switched accuracy in percentage points.
+
+| Representation | Rule | FF | PP | FP | PF | Matched | Switched (95% interval) | Gap |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Spectral | Raw | 16 | 16 | 16 | 2 | 100% | 56.3% (50.0–65.6) | 43.8 |
+| Spectral | Corrected | 16 | 16 | 14 | 13 | 100% | 84.4% (71.9–96.9) | 15.6 |
+| LaBraM | Raw | 16 | 9 | 5 | 14 | 78.1% | 59.4% (50.0–68.8) | 18.8 |
+| LaBraM | Corrected | 16 | 9 | 12 | 8 | 78.1% | 62.5% (53.1–75.0) | 15.6 |
+| CBraMod | Raw | 16 | 15 | 16 | 9 | 96.9% | 78.1% (65.6–90.6) | 18.8 |
+| CBraMod | Corrected | 16 | 15 | 15 | 13 | 96.9% | 87.5% (78.1–96.9) | 9.4 |
+
+</details>
+
+## Did CBraMod and spectra make the same mistakes?
+
+**Only one mistake was shared.** After correction, spectral features missed five comparisons and CBraMod missed four. Here’s how often each method got both switches right for the same subject.
+
+| Who got both switches right? | Subjects |
+|---|---:|
+| Both methods | 8 |
+| Only CBraMod | 4 |
+| Only spectral features | 3 |
+| Neither method | 1 |
+
+In the figure, follow one row across all three methods. **100%** means both switches were correct. **50%** means the classifier picked the same lead twice and got one right.
+
+![Raw and corrected accuracy for each of the 16 subjects, with each row tracking one subject across all three methods.](../results/prediction/subjects.png)
+
+Different mistakes could mean the methods pick up different clues. They could also reflect small, noisy differences that tip a close decision. We don’t yet know whether we could tell which method to trust before seeing the answer.
+
+## How confident are we?
+
+We have **16 subjects**, each shown twice with switched leads. To see how much the results depend on who was in the study, we repeatedly sampled subjects with replacement, keeping each subject's predictions together.
+
+| Features | Corrected accuracy | 95% bootstrap interval |
+|---|---:|---:|
+| Spectral | 84.4% | 71.9–96.9% |
+| CBraMod | 87.5% | 78.1–96.9% |
+| LaBraM | 62.5% | 53.1–75.0% |
+
+CBraMod finished 3.1 percentage points ahead of spectra after correction. The interval for that difference runs from **12.5 points behind to 18.8 points ahead**. Leaving out one subject's scores could erase the lead.
+
+These results give us little reason to expect a reliable winner after correction. We used the same discovery group to develop our expectations and test them. The six reserved subjects remain sealed.
+
+<details>
+<summary>Paired differences, uncertainty and sensitivity to individual subjects</summary>
+
+All differences below are paired within subject and measured in percentage points of switched accuracy. Parentheses give 95% bootstrap intervals.
+
+| Representation | Corrected minus raw | Raw minus raw spectra | Corrected minus corrected spectra |
+|---|---:|---:|---:|
+| Spectral | +28.1 (+15.6 to +40.6) | — | — |
+| LaBraM | +3.1 (−12.5 to +18.8) | +3.1 (−9.4 to +18.8) | −21.9 (−37.5 to −3.1) |
+| CBraMod | +9.4 (−3.1 to +21.9) | +21.9 (+6.3 to +34.4) | +3.1 (−12.5 to +18.8) |
+
+Dropping one subject’s scores at a time left CBraMod’s raw advantage over spectra between 20.0 and 26.7 points. After correction the range was 0 to 6.7 points. A single omitted subject could erase the corrected lead.
+
+We resampled the 16 subjects together with all their scores 2,000 times. The intervals describe variation in these fixed predictions. They omit uncertainty from refitting on new cohorts. Training sets overlap, and the same discovery subjects informed our expectations. Even 16/16 offers limited evidence about future subjects. Shared sleep annotations and one night per condition also limit what we can infer about the source of the medication-associated difference.
+
+</details>
+
+## What remains open for the research agent?
+
+CBraMod beat our fixed five-band baseline before correction. **Can it tell us something that conventional EEG analysis would struggle to recover?** The current comparison leaves that question open.
+
+- Can the agent explain why switching leads overwhelms a signal that looks so consistent with matching leads?
+- When the methods disagree, could a more detailed conventional analysis recover the clues that helped CBraMod?
+- Can the agent justify when a simple correction is enough and when learned features are worth using?
+
+The study gives us a measurable problem and credible baselines. We still need to test whether access to learned features helps an agent conduct a better investigation.
+
+## Supporting measurements
+
+<details>
+<summary>Recording checks and shared sleep annotations</summary>
+
+We verified all 44 recordings and their 44 hypnograms, then extracted each lead separately. All nine checks on a discovery recording passed. Changing the other lead left the features unchanged, and the two leads produced distinct vectors.
 
 All 22 subjects had both nights. We pooled 38,268 sleep epochs, with 489–1,020 per night and no further losses to nonfinite values. This gave 264 vectors across two leads and three representations. All methods used the same windows, selected with shared sleep annotations. The comparison therefore assumes those annotations are available.
 
-## What are $D$ and $M$?
+</details>
+
+<details>
+<summary>How consistent was the medication difference across subjects?</summary>
 
 Each subject has two nights (placebo and temazepam) and two EEG leads recorded each night (Fpz-Cz, or F, and Pz-Oz, or P). We measure two kinds of change in the standardized feature space of each representation.
 
@@ -25,8 +174,6 @@ Each subject has two nights (placebo and temazepam) and two EEG leads recorded e
 
 The six reserved subjects play no role in these estimates. With one night per condition, $m_i$ includes ordinary night-to-night variation.
 
-## Is there a consistent medication difference?
-
 **Size.** We randomly swapped treatment and placebo labels within subjects 2,000 times. The resulting average shift was at least as long as the observed $\lVert M\rVert$ in 2 draws for LaBraM and none for CBraMod or spectra.
 
 **Direction.** For each subject, we estimated the average medication shift $M_{-i}$ from the other 15 subjects. We then measured how closely the omitted subject’s shift pointed in that direction, using the same scaling learned from those 15.
@@ -37,7 +184,10 @@ $$
 
 Spectral features showed the strongest agreement (**0.81**), followed by CBraMod (0.63) and LaBraM (0.52). These values describe agreement in direction. Accuracy is a separate question.
 
-## How much could a lead switch affect the raw prediction?
+</details>
+
+<details>
+<summary>Why switching leads can change a prediction</summary>
 
 Suppose we see one lead from night A and one from night B. Let $\Delta = x_B - x_A$ be the observed change. The **raw rule** asks how far that change points along $M$.
 
@@ -64,7 +214,10 @@ $$
 
 Switching from P → F reverses the sign of the lead contribution. A switch that helps identify the treatment night in one assignment can hurt in the other.
 
-## How much interference remains after correction?
+</details>
+
+<details>
+<summary>How much of the lead change remained after correction?</summary>
 
 The **corrected rule** subtracts the expected lead change before scoring. Set $l$ to +1 for F → P, −1 for P → F and 0 for matching leads.
 
@@ -89,7 +242,11 @@ Using the known labels to put treatment minus placebo in the same order, the two
 
 For CBraMod, the average residual magnitude was about half the average signal magnitude. For LaBraM it was about one and a half times as large.
 
-**Did correction help?** We can’t tell by subtracting the two tables’ ratios. The first uses a signed cohort average, so opposite contributions can cancel. The second takes absolute values for each subject before averaging. Both tables use the same 16 subjects to estimate and describe the shifts. [Phase 1C](01_FEASIBILITY.md#planned-prediction-experiment-1c) will compare the two rules on subjects excluded from fitting.
+**Did correction help?** We can’t tell by subtracting the two tables’ ratios. The first uses a signed cohort average, so opposite contributions can cancel. The second takes absolute values for each subject before averaging. Both tables use the same 16 subjects to estimate and describe the shifts. [Phase 1C](01_FEASIBILITY.md#prediction-experiment-1c) compared the two rules on subjects excluded from fitting.
+
+For CBraMod, interference exceeded the medication signal for two subjects when we used all 16 to estimate the shifts. Four subjects missed a switch when we estimated the shifts from the other 15. The descriptive calculation can understate the difficulty of predicting for someone new.
+
+</details>
 
 <details>
 <summary>How sensitive were the measurements?</summary>
@@ -107,16 +264,6 @@ The ranking by size persisted under both scalings. The ranges describe sensitivi
 
 </details>
 
-## What should we test next?
-
-These are exploratory predictions informed by the same discovery subjects we’ll use in Phase 1C.
-
-- **Matching leads.** We expect all three representations to perform well above chance. The correction cancels because both nights use the same lead.
-- **Switched leads, raw rule.** We expect CBraMod to be less sensitive to which night uses P than LaBraM or spectra, given its smaller relative lead contribution.
-- **Switched leads, corrected rule.** We expect LaBraM near chance and CBraMod and spectra above chance. The paired change in accuracy will tell us how much correction helps each representation.
-
-The encoders differ in many ways. These observations cannot isolate the effect of explicit electrode information.
-
-**Implication for the agent study.** If conventional features transfer best, can an agent recognize that from evidence and justify when to stop using learned features? If different representations fail on different subjects, can it identify complementary information? The baseline evaluation will help us choose which question is worth pursuing before we design any tools.
+[Geometry summary](../results/geometry/summary.csv) · [Prediction estimates and intervals](../results/prediction/summary.csv) · [Switch counts](../results/prediction/switch_counts.csv)
 
 [Reproduce these measurements](REPRODUCIBILITY.md) · [Return to the research plan](00_RESEARCH_PLAN.md)

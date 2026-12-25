@@ -1,0 +1,37 @@
+{
+  "geometry": {
+    "n_flips": 2000,
+    "run_id": "20261224T214943326556Z-geometry",
+    "seeds": {
+      "sign_flips": 41
+    }
+  },
+  "input_sha256": {
+    "features/20261224T214046962145Z-build/cbramod/F.parquet": "39d14caaf90a30ae237d8d247db266b003c6d2a405034646096f80292f7511eb",
+    "features/20261224T214046962145Z-build/cbramod/P.parquet": "2e6c1c055c45f0779ab569f3633ee5f3a510cae76e16dc31565218adba1796ba",
+    "features/20261224T214046962145Z-build/labram/F.parquet": "3755b204258742e6b7d834a5fa078e2c2530d8f4ca2b8c43b993d8041deb43d5",
+    "features/20261224T214046962145Z-build/labram/P.parquet": "9cd2f69b016a2cf6f838bfaaa095d3b5202daf4cbfb67dee1dde87ec09c7be9e",
+    "features/20261224T214046962145Z-build/spectral/F.parquet": "a46afdb12a4151f77abd12fed8e3f71339ab334d49f9104bdf316429ddbd3d96",
+    "features/20261224T214046962145Z-build/spectral/P.parquet": "80047a4e43af089fe32edacf16a22b1a1e8306c5592ba8881080b984e948712b",
+    "runs/20261224T214046962145Z-build/conditions.parquet": "f4b24e6cb1aa8bdc95256391dca2565f3673fd1ef5911dc2c2a543ed74b32733",
+    "splits/telemetry.json": "c103fc7e25dc15aeacdda8be2172ab0524260c52a8d9a5c0740912a4f66c918e"
+  },
+  "prediction": {
+    "bootstrap_draws": 2000,
+    "rules": [
+      "raw",
+      "corrected"
+    ],
+    "run_id": "20261224T233706975557Z-predict",
+    "seeds": {
+      "bootstrap": 41,
+      "presentation": 41
+    },
+    "standardize": true,
+    "tie_tolerance": 1e-12
+  },
+  "split": {
+    "digest": "9fddb9117284d25f84c3ec9beed52f288942df9548753618b75d82b77603b26e",
+    "n_discovery": 16
+  }
+}

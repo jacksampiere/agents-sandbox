@@ -121,7 +121,7 @@ def current_store() -> tuple[Path, Path]:
             PROJECT_ROOT / "splits/telemetry_conditions.parquet",
         )
     run = CURRENT.read_text().strip()
-    return CURRENT.parent / run, PROJECT_ROOT / "results" / run / "conditions.parquet"
+    return CURRENT.parent / run, PROJECT_ROOT / "runs" / run / "conditions.parquet"
 
 
 def publish(run_id: str) -> None:
