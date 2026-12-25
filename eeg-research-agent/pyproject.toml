@@ -16,6 +16,9 @@ dev = [
     "pytest",
     "ruff",
 ]
+pilot = [
+    "anthropic==0.94.0",
+]
 
 [tool.ruff]
 target-version = "py312"

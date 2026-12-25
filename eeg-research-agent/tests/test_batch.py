@@ -1,0 +1,161 @@
+"""Exercise the paid path with a fake SDK, temporary files and no network."""
+
+import json
+import sys
+from contextlib import contextmanager
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
+
+from experiments import batch
+from leadshift import replay, runio, sandbox
+
+
+@pytest.fixture
+def harness(tmp_path, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(runio, "RUNS_ROOT", tmp_path)
+    folder = tmp_path / batch.EXPORT
+    folder.mkdir()
+    (folder / "manifest.json").write_text("{}")
+    monkeypatch.setattr(replay, "load_export", lambda folder: {})
+    monkeypatch.setattr(sandbox, "image_id", lambda: "fake")
+    monkeypatch.setattr(batch, "version", lambda package: "test")
+    sessions = []
+    plan = []
+
+    @contextmanager
+    def container(*args, **kwargs):
+        yield lambda payload=None, **kwargs: "ready" if payload is None else '"ok"'
+
+    monkeypatch.setattr(sandbox, "container", container)
+
+    def validate(folder, aliases, arm, code, image, path, seed):
+        assert seed == 739102
+        path.write_text("test")
+        if code == "bad":
+            raise replay.InvalidSubmission("crash")
+        return {key: 1.0 for key in batch.SCORES}
+
+    monkeypatch.setattr(replay, "validate", validate)
+
+    def client(**kwargs):
+        calls = []
+        sessions.append(calls)
+
+        def create(**request):
+            assert len(request["messages"]) == 2 * len(calls) + 1
+            assert "16 turns" in request["messages"][0]["content"]
+            choice = request["tool_choice"]
+            calls.append(choice)
+            name = plan.pop(0) if plan else choice.get("name", "submit")
+            if name == "disconnect":
+                raise ConnectionError("test")
+            code = "bad" if name == "crash" else "fixture"
+            args = {"code": code, "report": "test"}
+            call = SimpleNamespace(
+                type="tool_use",
+                name="submit" if name == "crash" else name,
+                input=args,
+                id="t",
+                model_dump=lambda: args,
+            )
+            usage = {"input_tokens": 100, "output_tokens": 20}
+            return SimpleNamespace(
+                content=[call],
+                model=request["model"],
+                stop_reason="tool_use",
+                usage=SimpleNamespace(**usage),
+                model_dump=lambda mode: {"usage": usage},
+            )
+
+        return SimpleNamespace(messages=SimpleNamespace(create=create))
+
+    monkeypatch.setitem(
+        sys.modules, "anthropic", SimpleNamespace(Anthropic=client, __version__="test")
+    )
+    root = tmp_path / "phase3" / batch.NAME
+    root.mkdir(parents=True)
+    return root, batch.configuration(), sessions, plan
+
+
+def test_batch_resume(harness):
+    root, config, sessions, plan = harness
+    assert sorted(config["order"]) == [f"{arm}/{i:02}" for arm in "ABC" for i in (1, 2, 3)]
+    assert config == batch.configuration()
+    assert config["turns"] == 16 and config["budget_usd"] == 1.5
+    plan.extend(["crash", "execute_python", "disconnect"])
+    with pytest.raises(ConnectionError):
+        batch.execute(root, config)
+    first, second, *_ = config["order"]
+    assert (root / first / "submission.py").exists()
+    rows = batch.aggregate(root)
+    assert rows[0]["status"] == "agent_failure"
+    assert rows[1]["status"] == "infrastructure_failure"
+    prior = rows[1]["estimated_usd"] + rows[1]["unconfirmed_usd"]
+    assert prior > 0.0006
+    with pytest.raises(ValueError, match="configuration"):
+        batch.execute(root, {**config, "turns": 17})
+    plan.extend(["execute_python"] * 14)
+    batch.execute(root, config)
+    batch.execute(root, config)
+    assert len(sessions) == 10
+    assert [c["name"] for c in sessions[2][-2:]] == ["validate", "submit"]
+    assert (root / "infrastructure" / second / "attempt-01" / "trace.jsonl").exists()
+    assert json.loads((root / second / "manifest.json").read_text())["prior_usd"] == pytest.approx(
+        prior
+    )
+    assert (root / second / "predictions.jsonl").exists()
+    rows = batch.aggregate(root)
+    assert rows[1]["attempts"] == 2 and rows[1]["input_tokens"] == 1700
+    assert rows[1]["execute_python"] == 15 and rows[1]["validate"] == 1
+    assert rows[0]["switched"] is None
+    summary = pd.read_csv(root / "summary.csv")
+    assert summary.complete.sum() == 8
+    assert summary.agent_failures.sum() == summary.infrastructure_failures.sum() == 1
+    assert summary.perfect_switched.sum() == 8
+    assert summary.estimated_usd.sum() == pytest.approx(25 * 0.0006)
+    assert len(pd.read_csv(root / "investigations.csv")) == 9
+
+
+def test_interrupted_and_budget(harness):
+    root, config, sessions, _ = harness
+    slot = config["order"][0]
+    batch.write_json(root / "config.json", config)
+    dest = root / slot
+    dest.mkdir(parents=True)
+    (dest / "trace.jsonl").write_bytes(b'{"elapsed":1,"reserve_usd":1.49}\n{"partial"')
+    with pytest.raises(RuntimeError, match="retry budget"):
+        batch.execute(root, config)
+    assert sessions == [[]]
+    assert batch.aggregate(root)[0]["status"] == "infrastructure_budget_limit"
+    batch.execute(root, config)
+    assert len(sessions) == 9
+    assert (root / "infrastructure" / slot / "attempt-01" / "trace.jsonl").exists()
+
+
+def test_exclude_development(harness):
+    root, config, _, _ = harness
+    batch.write_json(root / "config.json", config)
+    dest = root / config["order"][0]
+    dest.mkdir(parents=True)
+    batch.write_json(dest / "manifest.json", {"development": True, "status": "complete"})
+    with pytest.raises(ValueError, match="Non-experimental"):
+        batch.aggregate(root)
+
+
+def test_docker_failure_retries_without_charging_agent(harness, monkeypatch):
+    root, config, sessions, _ = harness
+    with monkeypatch.context() as patch:
+
+        def offline(*args, **kwargs):
+            raise OSError("Docker is down")
+
+        patch.setattr(sandbox, "container", offline)
+        with pytest.raises(OSError):
+            batch.execute(root, config)
+    assert sessions == [[]]
+    assert batch.aggregate(root)[0]["status"] == "infrastructure_failure"
+    batch.execute(root, config)
+    assert all(row["status"] == "complete" for row in batch.aggregate(root))
