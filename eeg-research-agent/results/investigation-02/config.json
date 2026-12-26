@@ -1,0 +1,123 @@
+{
+  "budget_usd": 4.0,
+  "data_sha256": "49a2fb4a48a798c5cf2d76b8ba56f34399b97900d46edb50af8a27bf9e54bf5b",
+  "discovery_only": true,
+  "export": "20261225T172051432949Z-discovery",
+  "fit_seed": 123,
+  "image": "sha256:d3517f10dbe527013d7c5ddd3a9c689c856d2542a6cb5f2d399cec6dab1c6b6f",
+  "max_output": 3000,
+  "model": "claude-sonnet-4-6",
+  "name": "investigation-02",
+  "order": [
+    "A/04",
+    "B/04",
+    "A/05",
+    "B/05",
+    "B/03",
+    "A/03",
+    "A/02",
+    "B/01",
+    "A/01",
+    "B/02"
+  ],
+  "order_seed": 3101,
+  "phase": 3,
+  "prompts": {
+    "A": "You have paired overnight EEG recordings from two experimental conditions. Each subject contributed one control night and one intervention night. Both leads were measured simultaneously on each night.\n\nYour primary goal is to identify the intervention night as accurately as possible in an unseen subject. Develop a reproducible prediction method. You have full nights for investigation and fitting. At prediction time you receive one 15-minute observation from each night, with a different lead on each night.\n\n**Prior findings**\n\nFor each observation, a previous method averaged natural-log power in the 12\u201316 Hz band across retained sleep epochs and subtracted the corresponding average in the 4\u20138 Hz band. It predicted that the night with the higher score was the intervention night.\n\nThis rule uses no fitted parameters or lead-specific calibration. On the same 16 discovery subjects available to you, it achieved 100% switched-lead accuracy on full nights and approximately 75% on repeated 15-minute observations.\n\n**Choosing your method**\n\nYou may retain, modify or abandon the previous method. Compare plausible alternatives on the same observations. Use prediction errors, including errors when leads change, to guide your choice. You do not need to beat the previous method to justify your submission.\n\nSubmit a runnable prediction procedure and a short scientific report. Give the evidence for your final choice, how it compared with the previous method, and the strongest limitation or counterevidence you found.\nYou have 32 turns. Use execute_python to investigate. The penultimate turn is reserved for validation unless already validated. The final turn is reserved for submission. Submit a complete source string and short scientific report. Print concise aggregate evidence only. Do not print individual records or infer dataset or intervention identities. No external access. Use NumPy (np), scipy, pandas. State persists only for execute_python.\nsubjects is a list of 16 dicts. s['control' or 'intervention']['F' or 'P'] gives a recording dict. F=Fpz-Cz, P=Pz-Oz. Keys: lead ('F' or 'P'), eeg (n,3000) microvolts at 100 Hz, 0.3 Hz highpass, stage (n,) N1/N2/N3/REM, epoch (n,) 30s positions relative to first retained epoch with gaps, hz (201,), psd (n,201) Welch density in microvolts squared/Hz (4s Hann, half overlap), bands (n,5) natural log of integrated power using trapezoids, left inclusive, right exclusive, edges 0.5,4,8,12,16,25 Hz, floor 1e-12. Within-night epochs align. Stages and validity masks can use both leads.\nTraining and workbench subjects contain full nights. Each prediction recording contains only retained epochs in one 15-minute elapsed interval. At prediction, epoch is relative to the interval start (0\u201329, gaps preserved). hz remains the frequency grid. Sampling uses corresponding relative positions across nights, stratified across centers at least 30 minutes from each end of the sleep span. If either interval is empty, the evaluator awards half credit without calling predict.\nUp to two validations use the same 20 draws per subject. Submission uses a separate fixed schedule of 100 draws per subject. Each draw tests both switch directions and both matching leads. Scores average draws and directions within each subject, then subjects equally. baseline_switched is the previous rule on identical windows and gain is your switched accuracy minus baseline_switched.\nSubmit standalone deterministic Python including imports. fit(training_subjects) receives 15 labeled subjects in this format and returns state. Fit all preprocessing there. predict(state,a,b) gets two unlabeled recording dicts in random order, one lead each. Return a finite signed number positive for a as intervention, negative for b, abs <=1e-12 ties. No file access or memorization. Fit once per fold. Return a pickleable state of built-in containers, scalars or NumPy arrays (128 MiB maximum). Each prediction runs in a fresh process with a copy of that state. Do not rely on fit setting globals. Validation reports mean switched accuracy averaged within each excluded subject first, matched and directional diagnostics. This is exploratory discovery only. Use no workbench globals or helpers in submissions. 32 KB source maximum. Tool output capped at 4000 characters.",
+    "B": "You have paired overnight EEG recordings from two experimental conditions. Each subject contributed one control night and one intervention night. Both leads were measured simultaneously on each night.\n\nYour primary goal is to identify the intervention night as accurately as possible in an unseen subject. Develop a reproducible prediction method. You have full nights for investigation and fitting. At prediction time you receive one 15-minute observation from each night, with a different lead on each night.\n\n**Prior findings**\n\nFor each observation, a previous method averaged natural-log power in the 12\u201316 Hz band across retained sleep epochs and subtracted the corresponding average in the 4\u20138 Hz band. It predicted that the night with the higher score was the intervention night.\n\nThis rule uses no fitted parameters or lead-specific calibration. On the same 16 discovery subjects available to you, it achieved 100% switched-lead accuracy on full nights and approximately 75% on repeated 15-minute observations.\n\n**Choosing your method**\n\nYou may retain, modify or abandon the previous method. Compare plausible alternatives on the same observations. Use prediction errors, including errors when leads change, to guide your choice. You do not need to beat the previous method to justify your submission.\n\nSubmit a runnable prediction procedure and a short scientific report. Give the evidence for your final choice, how it compared with the previous method, and the strongest limitation or counterevidence you found.\nYou have 32 turns. Use execute_python to investigate. The penultimate turn is reserved for validation unless already validated. The final turn is reserved for submission. Submit a complete source string and short scientific report. Print concise aggregate evidence only. Do not print individual records or infer dataset or intervention identities. No external access. Use NumPy (np), scipy, pandas. State persists only for execute_python.\nsubjects is a list of 16 dicts. s['control' or 'intervention']['F' or 'P'] gives a recording dict. F=Fpz-Cz, P=Pz-Oz. Keys: lead ('F' or 'P'), eeg (n,3000) microvolts at 100 Hz, 0.3 Hz highpass, stage (n,) N1/N2/N3/REM, epoch (n,) 30s positions relative to first retained epoch with gaps, hz (201,), psd (n,201) Welch density in microvolts squared/Hz (4s Hann, half overlap), bands (n,5) natural log of integrated power using trapezoids, left inclusive, right exclusive, edges 0.5,4,8,12,16,25 Hz, floor 1e-12. Within-night epochs align. Stages and validity masks can use both leads. z1 and z2 each hold (n,200) frozen pretrained EEG embeddings computed separately for each lead.\nTraining and workbench subjects contain full nights. Each prediction recording contains only retained epochs in one 15-minute elapsed interval. At prediction, epoch is relative to the interval start (0\u201329, gaps preserved). hz remains the frequency grid. Sampling uses corresponding relative positions across nights, stratified across centers at least 30 minutes from each end of the sleep span. If either interval is empty, the evaluator awards half credit without calling predict.\nUp to two validations use the same 20 draws per subject. Submission uses a separate fixed schedule of 100 draws per subject. Each draw tests both switch directions and both matching leads. Scores average draws and directions within each subject, then subjects equally. baseline_switched is the previous rule on identical windows and gain is your switched accuracy minus baseline_switched.\nSubmit standalone deterministic Python including imports. fit(training_subjects) receives 15 labeled subjects in this format and returns state. Fit all preprocessing there. predict(state,a,b) gets two unlabeled recording dicts in random order, one lead each. Return a finite signed number positive for a as intervention, negative for b, abs <=1e-12 ties. No file access or memorization. Fit once per fold. Return a pickleable state of built-in containers, scalars or NumPy arrays (128 MiB maximum). Each prediction runs in a fresh process with a copy of that state. Do not rely on fit setting globals. Validation reports mean switched accuracy averaged within each excluded subject first, matched and directional diagnostics. This is exploratory discovery only. Use no workbench globals or helpers in submissions. 32 KB source maximum. Tool output capped at 4000 characters."
+  },
+  "rates_per_million": [
+    3,
+    15
+  ],
+  "replicates_per_arm": 5,
+  "schedules": {
+    "final": {
+      "draws": 100,
+      "seed": 20262
+    },
+    "validation": {
+      "draws": 20,
+      "seed": 20261
+    }
+  },
+  "sdk": "0.94.0",
+  "seed": 739102,
+  "sources": {
+    "experiments/batch.py": "6e56c3ef7a76402d51f30f13c3a308956d97fa2a9494a308c5d74e466f2e7d15",
+    "experiments/investigate.py": "2d5fd6c22463c660d0fda3fbbd80810f626637b3402e6acd991707ee2f15cd19",
+    "sandbox/Dockerfile": "5d1cdade1f3f472470b4ec8bf19b55aec344fdae90498e5536f08341563b0ccd",
+    "sandbox/fold.py": "888636a8364cdadfc4fede0dfbd48e5ed9aca06da59fb00ba60c3fe1b89a618f",
+    "sandbox/geometry.py": "66713bf411ef3f49b818c6f79d67c5bbfdae6ea51332b904ed0da62b4272be45",
+    "sandbox/runner.py": "080b221c08538c91dc781032c16c24bdb80b5ff6480b6af9d0b64a1f2e5eb521",
+    "src/leadshift/__init__.py": "408e9711695559e267f5eb85581d506040410096bd2e4880baefe7bb8792663a",
+    "src/leadshift/contrasts.py": "8526ca26c02a87fb66b9e6e1da2f6f37deaf03a2ce23c31751f10d8ba014298d",
+    "src/leadshift/data.py": "14e851e0411fb70a83049a3200980f4929568a84161d0136e7f2e2dd1f416b7d",
+    "src/leadshift/evaluate.py": "adc0c826217aebc6ba183353600f67fa298df3fc00f87a8f080d5c2cf35f6b2e",
+    "src/leadshift/extract.py": "42c3ec4ba5d861364732fd4c39810e7820c92757df280db39dab28032699c0e8",
+    "src/leadshift/features.py": "28abf3ed1d808c0a0a63c1750459e99581f7db03c95c6be0c555e295cac7bcb3",
+    "src/leadshift/isolation.py": "e1f462aae554b796a9616cd14ad0fac1098998aacb473387774d79e2ace8d725",
+    "src/leadshift/prediction.py": "8442e242579c8ce9eb4c71541d39120567bebe77871a73485950b81e9ae49c61",
+    "src/leadshift/replay.py": "0fe13964262e543eedf3e22b3cde457a0069058b275871bcbfee6ee2f958c0c1",
+    "src/leadshift/runio.py": "66ffcd0abef71d457bedf131cbe6a647ec0904bac5b3fd637909d9218455f9f1",
+    "src/leadshift/sandbox.py": "92785b01a545bbda2e984921e1577a936861ce834c5b7d58d58aab2055ccf986",
+    "src/leadshift/sparse.py": "6ff84b41ca6cb791b5950f6562045c14bb18d7ffa7177a8e7df77185d430f45f",
+    "uv.lock": "dcb9a2dad9f515ae64abc62ef8270b96b17212a1365885b45aae51affa76c40b"
+  },
+  "tools": [
+    {
+      "description": "Execute Python and print aggregate evidence.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "name": "execute_python"
+    },
+    {
+      "description": "Evaluate a complete method on discovery folds.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "name": "validate"
+    },
+    {
+      "description": "Freeze and independently replay the final method.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "report": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "report"
+        ],
+        "type": "object"
+      },
+      "name": "submit"
+    }
+  ],
+  "turns": 32,
+  "validation_limit": 2
+}

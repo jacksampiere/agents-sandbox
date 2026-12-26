@@ -1,0 +1,132 @@
+{
+  "arm": "B",
+  "data_sha256": "49a2fb4a48a798c5cf2d76b8ba56f34399b97900d46edb50af8a27bf9e54bf5b",
+  "development": false,
+  "elapsed": 611.4196409159922,
+  "environment": {
+    "libraries": {
+      "braindecode": null,
+      "mne": null,
+      "numpy": "2.4.6",
+      "pandas": "3.0.3",
+      "pyarrow": "24.0.0",
+      "scipy": "1.18.1",
+      "torch": null
+    },
+    "machine": "arm64",
+    "platform": "macOS-15.7.9-arm64-arm-64bit",
+    "python": "3.12.12"
+  },
+  "estimated_usd": 1.9651889999999999,
+  "export": "20261225T172051432949Z-discovery",
+  "fit_seed": 123,
+  "git": {
+    "branch": "main",
+    "commit": "7e68557fd6b66dec728901ec9fee5fde12e36ca0",
+    "dirty": false,
+    "dirty_paths": []
+  },
+  "helpers": null,
+  "image": "sha256:d3517f10dbe527013d7c5ddd3a9c689c856d2542a6cb5f2d399cec6dab1c6b6f",
+  "limits": {
+    "budget_usd": 4.0,
+    "cpu": 1,
+    "memory_gib": 2,
+    "output": 3000,
+    "timeout_per_exchange": 45,
+    "turns": 32
+  },
+  "model": "claude-sonnet-4-6",
+  "phase": 3,
+  "prior_usd": 0,
+  "prompt": "You have paired overnight EEG recordings from two experimental conditions. Each subject contributed one control night and one intervention night. Both leads were measured simultaneously on each night.\n\nYour primary goal is to identify the intervention night as accurately as possible in an unseen subject. Develop a reproducible prediction method. You have full nights for investigation and fitting. At prediction time you receive one 15-minute observation from each night, with a different lead on each night.\n\n**Prior findings**\n\nFor each observation, a previous method averaged natural-log power in the 12\u201316 Hz band across retained sleep epochs and subtracted the corresponding average in the 4\u20138 Hz band. It predicted that the night with the higher score was the intervention night.\n\nThis rule uses no fitted parameters or lead-specific calibration. On the same 16 discovery subjects available to you, it achieved 100% switched-lead accuracy on full nights and approximately 75% on repeated 15-minute observations.\n\n**Choosing your method**\n\nYou may retain, modify or abandon the previous method. Compare plausible alternatives on the same observations. Use prediction errors, including errors when leads change, to guide your choice. You do not need to beat the previous method to justify your submission.\n\nSubmit a runnable prediction procedure and a short scientific report. Give the evidence for your final choice, how it compared with the previous method, and the strongest limitation or counterevidence you found.\nYou have 32 turns. Use execute_python to investigate. The penultimate turn is reserved for validation unless already validated. The final turn is reserved for submission. Submit a complete source string and short scientific report. Print concise aggregate evidence only. Do not print individual records or infer dataset or intervention identities. No external access. Use NumPy (np), scipy, pandas. State persists only for execute_python.\nsubjects is a list of 16 dicts. s['control' or 'intervention']['F' or 'P'] gives a recording dict. F=Fpz-Cz, P=Pz-Oz. Keys: lead ('F' or 'P'), eeg (n,3000) microvolts at 100 Hz, 0.3 Hz highpass, stage (n,) N1/N2/N3/REM, epoch (n,) 30s positions relative to first retained epoch with gaps, hz (201,), psd (n,201) Welch density in microvolts squared/Hz (4s Hann, half overlap), bands (n,5) natural log of integrated power using trapezoids, left inclusive, right exclusive, edges 0.5,4,8,12,16,25 Hz, floor 1e-12. Within-night epochs align. Stages and validity masks can use both leads. z1 and z2 each hold (n,200) frozen pretrained EEG embeddings computed separately for each lead.\nTraining and workbench subjects contain full nights. Each prediction recording contains only retained epochs in one 15-minute elapsed interval. At prediction, epoch is relative to the interval start (0\u201329, gaps preserved). hz remains the frequency grid. Sampling uses corresponding relative positions across nights, stratified across centers at least 30 minutes from each end of the sleep span. If either interval is empty, the evaluator awards half credit without calling predict.\nUp to two validations use the same 20 draws per subject. Submission uses a separate fixed schedule of 100 draws per subject. Each draw tests both switch directions and both matching leads. Scores average draws and directions within each subject, then subjects equally. baseline_switched is the previous rule on identical windows and gain is your switched accuracy minus baseline_switched.\nSubmit standalone deterministic Python including imports. fit(training_subjects) receives 15 labeled subjects in this format and returns state. Fit all preprocessing there. predict(state,a,b) gets two unlabeled recording dicts in random order, one lead each. Return a finite signed number positive for a as intervention, negative for b, abs <=1e-12 ties. No file access or memorization. Fit once per fold. Return a pickleable state of built-in containers, scalars or NumPy arrays (128 MiB maximum). Each prediction runs in a fresh process with a copy of that state. Do not rely on fit setting globals. Validation reports mean switched accuracy averaged within each excluded subject first, matched and directional diagnostics. This is exploratory discovery only. Use no workbench globals or helpers in submissions. 32 KB source maximum. Tool output capped at 4000 characters.",
+  "prompt_bytes": 4395,
+  "returned_model": "claude-sonnet-4-6",
+  "run_id": "investigation-02/B/04",
+  "runner": "080b221c08538c91dc781032c16c24bdb80b5ff6480b6af9d0b64a1f2e5eb521",
+  "schedules": {
+    "final": {
+      "draws": 100,
+      "seed": 20262
+    },
+    "validation": {
+      "draws": 20,
+      "seed": 20261
+    }
+  },
+  "scores": {
+    "baseline_switched": 0.7596875,
+    "gain": 0.048125,
+    "intervention_on_F": 0.8065625,
+    "intervention_on_P": 0.8090625,
+    "matched": 0.83625,
+    "switched": 0.8078125
+  },
+  "sdk": "0.94.0",
+  "seed": 739102,
+  "source_hashes": {
+    "fold.py": "888636a8364cdadfc4fede0dfbd48e5ed9aca06da59fb00ba60c3fe1b89a618f",
+    "investigate.py": "2d5fd6c22463c660d0fda3fbbd80810f626637b3402e6acd991707ee2f15cd19",
+    "replay.py": "0fe13964262e543eedf3e22b3cde457a0069058b275871bcbfee6ee2f958c0c1",
+    "sandbox.py": "92785b01a545bbda2e984921e1577a936861ce834c5b7d58d58aab2055ccf986",
+    "sparse.py": "6ff84b41ca6cb791b5950f6562045c14bb18d7ffa7177a8e7df77185d430f45f"
+  },
+  "status": "complete",
+  "submission_sha256": "95dc8e8ced19757bd5dde2126baf942faeff27cfa28e07863a7619cd6e640494",
+  "tool_schema_bytes": 705,
+  "tools": [
+    {
+      "description": "Execute Python and print aggregate evidence.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "name": "execute_python"
+    },
+    {
+      "description": "Evaluate a complete method on discovery folds.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "name": "validate"
+    },
+    {
+      "description": "Freeze and independently replay the final method.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "report": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "report"
+        ],
+        "type": "object"
+      },
+      "name": "submit"
+    }
+  ],
+  "written_utc": "2026-12-26T20:02:56.096176+00:00"
+}
