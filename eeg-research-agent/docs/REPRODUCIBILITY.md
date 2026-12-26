@@ -166,9 +166,9 @@ git commit -m "Document Investigation 01 with original agent traces and scored s
 
 To replay an original submission locally with Docker, use the [saved-method command](#9-discovery-development-pilot) with an original run ID such as `phase3/01-sonnet46-16t/A/01`.
 
-## 11. Launch or resume a new batch
+## 11. Full-night batches
 
-The default `NAME` in [batch.py](../experiments/batch.py) identifies the completed Investigation 01. It exits without launching any agents. For a new paid batch, choose an unused name such as `investigation-02`, review the settings and start Docker. Set `ANTHROPIC_API_KEY` on the host and run
+The default `NAME` in [batch.py](../experiments/batch.py) identifies the completed Investigation 01. It exits without launching any agents. For the sparse protocol use [Investigation 02](#13-investigation-02). For another full-night batch, choose an unused name other than `investigation-02`, review the settings and start Docker. Set `ANTHROPIC_API_KEY` on the host and run
 
 ```bash
 uv run --group pilot python experiments/batch.py
@@ -221,3 +221,24 @@ Keep the manifest, schedule, window details, subject scores and predictions in `
 
 - In `summary.csv`, switched loss from full night equals matched loss (`matched_loss`) plus the change in the matched-minus-switched gap (`extra_gap`). A positive `vs_sigma` favors the method over uncalibrated sigma minus theta. Values are proportions. Intervals and omission ranges use fixed subject scores.
 - In `diagnostics.csv`, early, middle and late divide the eligible center range into thirds. Stage imbalance is half the sum of absolute differences in stage proportions between nights, grouped into thirds of the 0–1 scale. Empty pairs have no stage comparison. Each bin weights contributing subjects equally.
+
+## 13. Investigation 02
+
+Use the original discovery export, active Phase 1 store, local `eeg-pilot` image and pilot environment from section 9. From the project directory these checks run offline. The benchmark executes archived source only in Docker. It measures the same C/01 rule with conventional and embedding inputs on a separate timing schedule, then compares all nine original submissions with the 576 archived full-night predictions.
+
+```bash
+PILOT_DOCKER=1 .venv/bin/python -m pytest -q tests/test_replay.py tests/test_sparse.py
+PYTHONPATH=src .venv/bin/python -m experiments.benchmark_sparse
+```
+
+Review the [research brief](FINDINGS.md#investigation-02) and [batch settings](../experiments/batch.py). The following command **starts or resumes paid inference** with the host's `ANTHROPIC_API_KEY`. The default full-night entry point remains archived.
+
+```bash
+PYTHONPATH=src .venv/bin/python -c 'from experiments.batch import main; main("investigation-02")'
+```
+
+The first launch freezes the settings, prompts, seeds, image and source hashes in `runs/investigation-02/config.json`. Five runs per arm execute in shuffled order. Each has up to 32 turns, two validations and a client-side estimated $4 cap including retries ($40 total). Early submission is allowed. Turn 31 requests validation if none has occurred. Turn 32 requests submission. Section 11 describes failures and resuming. The model receives the prompt and bounded tool results, never the repository or evaluator files.
+
+Validation uses 20 draws per subject. Submission uses 100 separately sampled draws per subject. Both arms use the same windows and presentation order. For each completed run, `predictions.jsonl` pairs the submitted margin and credit with the baseline on the same observations. The private evaluator records include draw indices, window starts and empty pairs. In `investigations.csv`, `baseline_switched` is the baseline on the submission schedule and `gain` is submitted minus baseline switched accuracy. Arm summaries describe completed runs and report failures separately. Use the section 9 saved-method command with a run ID such as `investigation-02/A/01` for offline replay.
+
+Fold workers seed Python’s `random` and NumPy’s global generator with 123 before loading submission code. Independently created generators still need explicit seeds. The supervisor accepts one finite number after a successful worker exit. If a fold fails, check the timestamped `runs/worker-*.log` for the arm and up to 4 KiB of stderr. These private files may contain submitted output. Exclude them from published results. A trusted worker setup failure pauses the batch. Invalid submissions receive no automatic retry.

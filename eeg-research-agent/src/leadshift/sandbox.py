@@ -5,11 +5,12 @@ import os
 import select
 import shutil
 import subprocess
+import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from leadshift import PROJECT_ROOT
+from leadshift import PROJECT_ROOT, runio
 
 DOCKER = shutil.which("docker") or str(Path.home() / ".docker/bin/docker")
 BOOT = PROJECT_ROOT / "sandbox"
@@ -69,7 +70,7 @@ def verify(info, mounts):
 
 
 @contextmanager
-def container(image, folder, arm, work=False):
+def container(image, folder, arm, work=False, *, fold=False):
     if arm not in ("A", "B", "C"):
         raise ValueError("Unknown arm")
     mounts = {"/data/common": str(folder / "common")}
@@ -82,6 +83,15 @@ def container(image, folder, arm, work=False):
         for target, path in mounts.items()
         for arg in ("--mount", f"type=bind,src={path},dst={target},readonly")
     ]
+    runner = (BOOT / "runner.py").read_text()
+    if fold:
+        if work:
+            raise ValueError("Fold replay cannot be a workbench")
+        runner = (
+            runner.split('if __name__ == "__main__":')[0]
+            + (BOOT / "fold.py").read_text()
+            + "\nfold(wire, subjects, record)"
+        )
     cid = docker(
         "create",
         "-i",
@@ -118,7 +128,7 @@ def container(image, folder, arm, work=False):
         "-B",
         "-u",
         "-c",
-        (BOOT / "runner.py").read_text(),
+        runner,
         "work" if work else "score",
     )
     proc = None
@@ -128,27 +138,34 @@ def container(image, folder, arm, work=False):
             [DOCKER, "start", "-ai", cid],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE if fold else subprocess.DEVNULL,
             bufsize=0,
         )
 
+        readers = [proc.stdout]
+        if fold:
+            readers.append(proc.stderr)
+        tail = bytearray()
+
         def check_exit():
-            # A lost Docker attachment is retryable. A crashed worker is a candidate failure.
+            # Fold supervisor exits 65 for invalid submissions, 70 for setup, 1 on a supervisor exception.
             state = json.loads(docker("inspect", cid))[0]["State"]
             if (
                 state["Status"] != "exited"
                 or state["Error"]
                 or state["ExitCode"] in (125, 126, 127)
+                or (fold and state["ExitCode"] in (1, 70))
             ):
-                raise OSError("Docker failed to start or lost its connection to the worker")
+                raise OSError(f"Docker or worker setup failure (exit {state['ExitCode']})")
 
         def exchange(payload=b"", limit=128, timeout=45):
+            tail.clear()
             deadline = time.monotonic() + timeout
             data = bytearray()
             payload = memoryview(payload)
             while True:
                 r, w, _ = select.select(
-                    [proc.stdout],
+                    readers,
                     [proc.stdin] if payload else [],
                     [],
                     max(0, deadline - time.monotonic()),
@@ -161,7 +178,13 @@ def container(image, folder, arm, work=False):
                     except BrokenPipeError:
                         check_exit()
                         raise
-                if r:
+                if proc.stderr in r:
+                    diagnostic = os.read(proc.stderr.fileno(), 4096)
+                    if not diagnostic:
+                        readers.remove(proc.stderr)
+                    tail.extend(diagnostic)
+                    del tail[:-4096]
+                if proc.stdout in r:
                     chunk = os.read(proc.stdout.fileno(), 4096)
                     if not chunk:
                         check_exit()
@@ -174,7 +197,23 @@ def container(image, folder, arm, work=False):
                             raise ValueError("Invalid response framing")
                         return data.decode().strip()
 
-        yield exchange
+        try:
+            yield exchange
+        except Exception as exc:
+            if fold:
+                # Never put candidate stderr in the agent trace, public archive or tool result.
+                with tempfile.NamedTemporaryFile(
+                    dir=runio.RUNS_ROOT,
+                    prefix="worker-" + runio.new_run_id(arm) + "-",
+                    suffix=".log",
+                    delete=False,
+                ) as log:
+                    log.write(
+                        f"{arm} {type(exc).__name__}: {exc} ({exc.__cause__})\n".encode()[:512]
+                    )
+                    log.write(tail)
+                exc.add_note(f"Private worker log: {log.name}")
+            raise
     finally:
         try:
             docker("rm", "-f", cid)
@@ -184,3 +223,5 @@ def container(image, folder, arm, work=False):
                 proc.wait()
                 proc.stdin.close()
                 proc.stdout.close()
+                if proc.stderr is not None:
+                    proc.stderr.close()

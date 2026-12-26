@@ -16,7 +16,7 @@ from leadshift import replay, runio, sandbox
 def harness(tmp_path, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setattr(runio, "RUNS_ROOT", tmp_path)
-    monkeypatch.setattr(batch, "NAME", "investigation-02")
+    monkeypatch.setattr(batch, "NAME", "investigation-99")
     folder = tmp_path / batch.EXPORT
     folder.mkdir()
     (folder / "manifest.json").write_text("{}")
@@ -47,7 +47,8 @@ def harness(tmp_path, monkeypatch):
 
         def create(**request):
             assert len(request["messages"]) == 2 * len(calls) + 1
-            assert "16 turns" in request["messages"][0]["content"]
+            prompt = request["messages"][0]["content"]
+            assert ("32 turns" if "15-minute" in prompt else "16 turns") in prompt
             choice = request["tool_choice"]
             calls.append(choice)
             name = plan.pop(0) if plan else choice.get("name", "submit")
@@ -76,7 +77,7 @@ def harness(tmp_path, monkeypatch):
     monkeypatch.setitem(
         sys.modules, "anthropic", SimpleNamespace(Anthropic=client, __version__="test")
     )
-    root = batch.run_root("investigation-02")
+    root = batch.run_root(batch.NAME)
     root.mkdir(parents=True)
     return root, batch.configuration(), sessions, plan
 
@@ -189,3 +190,92 @@ def test_investigation_01_evidence(tmp_path):
         subjects = {p["subject_id"] for p in predictions}
         assert len(subjects) == 16
         assert replay.summarize(predictions, subjects) == {k: row[k] for k in batch.SCORES}
+
+
+def test_sparse_batch(harness, monkeypatch):
+    from leadshift import sparse
+
+    root, _, sessions, plan = harness
+    with pytest.raises(ValueError, match="reviewed"):
+        batch.configuration(batch.SPARSE_NAME)
+    original = json.loads((batch.ROOT / "results/investigation-01/config.json").read_text())
+    sha = runio.file_sha256
+    monkeypatch.setattr(
+        runio,
+        "file_sha256",
+        lambda p: original["data_sha256"] if p.name == "manifest.json" else sha(p),
+    )
+    config = batch.configuration(batch.SPARSE_NAME)
+    assert sorted(config["order"]) == [f"{arm}/{i:02}" for arm in "AB" for i in range(1, 6)]
+    assert config["budget_usd"] == 4 and config["turns"] == 32
+    calls = []
+
+    def validate(folder, aliases, arm, code, image, path, seed, *, schedule):
+        calls.append(schedule)
+        path.write_text("fixture")
+        return {**dict.fromkeys(batch.SCORES, 0.8), "baseline_switched": 0.75, "gain": 0.05}
+
+    monkeypatch.setattr(sparse, "validate", validate)
+    plan.extend(["execute_python"] * 30)
+    batch.execute(root, config)
+    batch.execute(root, config)
+    assert len(sessions) == 10
+    assert calls == [batch.SCHEDULES["validation"]] + [batch.SCHEDULES["final"]] * 10
+    assert (pd.read_csv(root / "summary.csv").gain_mean == 0.05).all()
+    assert (pd.read_csv(root / "investigations.csv").baseline_switched == 0.75).all()
+
+
+def test_sparse_saved_replay(harness, monkeypatch):
+    from experiments import replay_submission
+    from leadshift import sparse
+
+    root, _, _, _ = harness
+    source = root / "A/01"
+    source.mkdir(parents=True)
+    submission = source / "submission.py"
+    submission.write_text("test")
+    manifest = {
+        "status": "complete",
+        "export": batch.EXPORT,
+        "arm": "A",
+        "seed": 41,
+        "submission_sha256": runio.file_sha256(submission),
+        "image": "fake",
+        "data_sha256": runio.file_sha256(runio.RUNS_ROOT / batch.EXPORT / "manifest.json"),
+        "runner": runio.file_sha256(sandbox.BOOT / "runner.py"),
+        "schedules": batch.SCHEDULES,
+        "source_hashes": {
+            p.name: runio.file_sha256(p)
+            for p in (
+                sandbox.BOOT / "fold.py",
+                batch.ROOT / "src/leadshift/sparse.py",
+                batch.ROOT / "src/leadshift/sandbox.py",
+                batch.ROOT / "src/leadshift/replay.py",
+            )
+        },
+    }
+    batch.write_json(source / "manifest.json", manifest)
+    row = {
+        "subject_id": "fixture",
+        "view": "FF",
+        "treatment_first": False,
+        "signed": -1.0,
+        "credit": 1.0,
+        "draw": 0,
+        "starts": [50, 60],
+        "empty": False,
+        "baseline_signed": 0.5,
+        "baseline_credit": 0,
+    }
+    (source / "predictions.jsonl").write_text(json.dumps(row) + "\n")
+
+    def validate(folder, aliases, arm, code, image, path, seed, *, schedule):
+        assert schedule == batch.SCHEDULES["final"]
+        path.write_text(json.dumps(row) + "\n")
+        return {}
+
+    monkeypatch.setattr(sparse, "validate", validate)
+    replay_submission.replay_saved("investigation-99/A/01")
+    row["starts"] = [56, 60]
+    with pytest.raises(AssertionError):
+        replay_submission.replay_saved("investigation-99/A/01")

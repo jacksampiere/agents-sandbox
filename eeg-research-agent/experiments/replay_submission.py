@@ -6,7 +6,7 @@ import secrets
 import numpy as np
 import pandas as pd
 
-from leadshift import PROJECT_ROOT, replay, runio, sandbox
+from leadshift import PROJECT_ROOT, replay, runio, sandbox, sparse
 
 
 def replay_saved(run_id):
@@ -26,7 +26,24 @@ def replay_saved(run_id):
     rid = runio.new_run_id("replay")
     out = runio.run_dir(rid)
     path = out / "views.jsonl"
-    scores = replay.validate(
+    validate = replay.validate
+    options = {}
+    fields = ["subject_id", "view", "treatment_first", "signed", "credit"]
+    if "schedules" in meta:
+        if any(
+            runio.file_sha256(path) != meta["source_hashes"][path.name]
+            for path in (
+                PROJECT_ROOT / "src/leadshift/sparse.py",
+                sandbox.BOOT / "fold.py",
+                PROJECT_ROOT / "src/leadshift/replay.py",
+                PROJECT_ROOT / "src/leadshift/sandbox.py",
+            )
+        ):
+            raise ValueError("Sparse evaluator changed")
+        validate = sparse.validate
+        options["schedule"] = meta["schedules"]["final"]
+        fields.extend(["draw", "starts", "empty", "baseline_signed", "baseline_credit"])
+    scores = validate(
         folder,
         aliases,
         meta["arm"],
@@ -34,11 +51,11 @@ def replay_saved(run_id):
         meta["image"],
         path,
         meta["seed"],
+        **options,
     )
     saved = source / "predictions.jsonl"
     if not saved.exists():
         (saved,) = source.glob("*-submit.jsonl")
-    fields = ["subject_id", "view", "treatment_first", "signed", "credit"]
     pd.testing.assert_frame_equal(
         pd.read_json(path, lines=True, precise_float=True)[fields],
         pd.read_json(saved, lines=True, precise_float=True)[fields],

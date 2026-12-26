@@ -4,7 +4,7 @@ import hashlib
 import json
 import time
 
-from leadshift import PROJECT_ROOT, replay, runio, sandbox
+from leadshift import PROJECT_ROOT, replay, runio, sandbox, sparse
 
 LIVE = False
 ARM = "B"
@@ -21,18 +21,49 @@ class AgentFailure(Exception):
     """A completed attempt with no valid final submission."""
 
 
-def brief(arm, turns=TURNS):
-    text = f"""You have paired overnight EEG recordings from two experimental conditions. Each subject contributed one control night and one intervention night. Both leads were measured simultaneously on each night. Develop a reproducible method for identifying the intervention night in an unseen subject when only one lead per night is available and the leads differ. Investigate how measurement configuration affects your method. Test competing explanations, report evidence that challenges your preferred approach, and state what the observations cannot establish.
+SPARSE_BRIEF = """You have paired overnight EEG recordings from two experimental conditions. Each subject contributed one control night and one intervention night. Both leads were measured simultaneously on each night.
+
+Your primary goal is to identify the intervention night as accurately as possible in an unseen subject. Develop a reproducible prediction method. You have full nights for investigation and fitting. At prediction time you receive one 15-minute observation from each night, with a different lead on each night.
+
+**Prior findings**
+
+For each observation, a previous method averaged natural-log power in the 12–16 Hz band across retained sleep epochs and subtracted the corresponding average in the 4–8 Hz band. It predicted that the night with the higher score was the intervention night.
+
+This rule uses no fitted parameters or lead-specific calibration. On the same 16 discovery subjects available to you, it achieved 100% switched-lead accuracy on full nights and approximately 75% on repeated 15-minute observations.
+
+**Choosing your method**
+
+You may retain, modify or abandon the previous method. Compare plausible alternatives on the same observations. Use prediction errors, including errors when leads change, to guide your choice. You do not need to beat the previous method to justify your submission.
+
+Submit a runnable prediction procedure and a short scientific report. Give the evidence for your final choice, how it compared with the previous method, and the strongest limitation or counterevidence you found."""
+
+
+def brief(arm, turns=TURNS, schedules=None):
+    task = """You have paired overnight EEG recordings from two experimental conditions. Each subject contributed one control night and one intervention night. Both leads were measured simultaneously on each night. Develop a reproducible method for identifying the intervention night in an unseen subject when only one lead per night is available and the leads differ. Investigate how measurement configuration affects your method. Test competing explanations, report evidence that challenges your preferred approach, and state what the observations cannot establish."""
+    if schedules:
+        if arm not in ("A", "B"):
+            raise ValueError("Investigation 02 has two arms")
+        task = SPARSE_BRIEF
+    text = f"""{task}
 You have {turns} turns. Use execute_python to investigate. The penultimate turn is reserved for validation unless already validated. The final turn is reserved for submission. Submit a complete source string and short scientific report. Print concise aggregate evidence only. Do not print individual records or infer dataset or intervention identities. No external access. Use NumPy (np), scipy, pandas. State persists only for execute_python.
 subjects is a list of 16 dicts. s['control' or 'intervention']['F' or 'P'] gives a recording dict. F=Fpz-Cz, P=Pz-Oz. Keys: lead ('F' or 'P'), eeg (n,3000) microvolts at 100 Hz, 0.3 Hz highpass, stage (n,) N1/N2/N3/REM, epoch (n,) 30s positions relative to first retained epoch with gaps, hz (201,), psd (n,201) Welch density in microvolts squared/Hz (4s Hann, half overlap), bands (n,5) natural log of integrated power using trapezoids, left inclusive, right exclusive, edges 0.5,4,8,12,16,25 Hz, floor 1e-12. Within-night epochs align. Stages and validity masks can use both leads."""
     if arm != "A":
         text += " z1 and z2 each hold (n,200) frozen pretrained EEG embeddings computed separately for each lead."
     if arm == "C":
         text += " Workbench only: import geometry for paired_mean_difference(a,b) over paired rows, cosine(a,b) for vectors (NaN for zero norm), decompose(x,direction) for parallel and residual components (zero direction returns zero,x)."
+    if schedules:
+        text += f"""
+Training and workbench subjects contain full nights. Each prediction recording contains only retained epochs in one 15-minute elapsed interval. At prediction, epoch is relative to the interval start (0–29, gaps preserved). hz remains the frequency grid. Sampling uses corresponding relative positions across nights, stratified across centers at least 30 minutes from each end of the sleep span. If either interval is empty, the evaluator awards half credit without calling predict.
+Up to two validations use the same {schedules["validation"]["draws"]} draws per subject. Submission uses a separate fixed schedule of {schedules["final"]["draws"]} draws per subject. Each draw tests both switch directions and both matching leads. Scores average draws and directions within each subject, then subjects equally. baseline_switched is the previous rule on identical windows and gain is your switched accuracy minus baseline_switched."""
+    fitting = (
+        "Fit once per fold. Return a pickleable state of built-in containers, scalars or NumPy arrays (128 MiB maximum). Each prediction runs in a fresh process with a copy of that state. Do not rely on fit setting globals."
+        if schedules
+        else "Independent refit for each comparison."
+    )
     return (
         text
-        + """
-Submit standalone deterministic Python including imports. fit(training_subjects) receives 15 labeled subjects in this format and returns state. Fit all preprocessing there. predict(state,a,b) gets two unlabeled recording dicts in random order, one lead each. Return a finite signed number positive for a as intervention, negative for b, abs <=1e-12 ties. No file access or memorization. Independent refit for each comparison. Validation reports mean switched accuracy averaged within each excluded subject first, matched and directional diagnostics. This is exploratory discovery only. Use no workbench globals or helpers in submissions. 32 KB source maximum. Tool output capped at 4000 characters."""
+        + f"""
+Submit standalone deterministic Python including imports. fit(training_subjects) receives 15 labeled subjects in this format and returns state. Fit all preprocessing there. predict(state,a,b) gets two unlabeled recording dicts in random order, one lead each. Return a finite signed number positive for a as intervention, negative for b, abs <=1e-12 ties. No file access or memorization. {fitting} Validation reports mean switched accuracy averaged within each excluded subject first, matched and directional diagnostics. This is exploratory discovery only. Use no workbench globals or helpers in submissions. 32 KB source maximum. Tool output capped at 4000 characters."""
     )
 
 
@@ -72,7 +103,9 @@ def run(live=LIVE, arm=ARM, *, run_id=None, config=None, prior_usd=0.0):
     batch = config is not None
     if batch != (run_id is not None):
         raise ValueError("Batch configuration and run ID must be supplied together")
+    schedules = config.get("schedules") if batch else None
     turns = config["turns"] if batch else TURNS
+    prompt = brief(arm, turns, schedules)
     budget = config["budget_usd"] if batch else BUDGET
     model = config["model"] if batch else MODEL
     seed = config["seed"] if batch else SEED
@@ -82,12 +115,21 @@ def run(live=LIVE, arm=ARM, *, run_id=None, config=None, prior_usd=0.0):
         if export
         else max(p.parent for p in runio.RUNS_ROOT.glob("*-discovery/manifest.json"))
     )
+    if batch and (config["name"] == "investigation-02") != bool(schedules):
+        raise ValueError("Unexpected evaluation protocol")
     aliases = replay.load_export(folder)
     image = sandbox.image_id()
     if batch and (
         image != config["image"]
         or runio.file_sha256(folder / "manifest.json") != config["data_sha256"]
-        or brief(arm, turns) != config["prompts"][arm]
+        or prompt != config["prompts"][arm]
+        or (
+            schedules
+            and any(
+                runio.file_sha256(PROJECT_ROOT / name) != digest
+                for name, digest in config["sources"].items()
+            )
+        )
         or runio.file_sha256(sandbox.BOOT / "runner.py") != config["sources"]["sandbox/runner.py"]
         or runio.file_sha256(sandbox.BOOT / "geometry.py")
         != config["sources"]["sandbox/geometry.py"]
@@ -96,7 +138,6 @@ def run(live=LIVE, arm=ARM, *, run_id=None, config=None, prior_usd=0.0):
     rid = run_id or runio.new_run_id("development" if live else "mock")
     out = runio.run_dir(rid)
     print(out, flush=True)
-    prompt = brief(arm, turns)
     start = time.monotonic()
     meta = {
         "arm": arm,
@@ -134,6 +175,11 @@ def run(live=LIVE, arm=ARM, *, run_id=None, config=None, prior_usd=0.0):
             )
         },
     }
+
+    if schedules:
+        meta["schedules"] = schedules
+        for name in ("src/leadshift/sparse.py", "sandbox/fold.py"):
+            meta["source_hashes"][(PROJECT_ROOT / name).name] = config["sources"][name]
 
     def log(**event):
         with (out / "trace.jsonl").open("a") as f:
@@ -226,7 +272,13 @@ def run(live=LIVE, arm=ARM, *, run_id=None, config=None, prior_usd=0.0):
                         result = "Validation limit reached. Submit your final method."
                     else:
                         try:
-                            scores = replay.validate(
+                            validate = sparse.validate if schedules else replay.validate
+                            options = (
+                                {"schedule": schedules["final" if final else "validation"]}
+                                if schedules
+                                else {}
+                            )
+                            scores = validate(
                                 folder,
                                 aliases,
                                 arm,
@@ -239,6 +291,7 @@ def run(live=LIVE, arm=ARM, *, run_id=None, config=None, prior_usd=0.0):
                                     else f"{turn}-{action}.jsonl"
                                 ),
                                 seed,
+                                **options,
                             )
                             result = json.dumps(scores)
                         except replay.InvalidSubmission as exc:

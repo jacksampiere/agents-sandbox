@@ -13,4 +13,4 @@ Read the parent [conventions](../CLAUDE.md), then follow the [README](README.md)
 
 ## Temporary handoff
 
-[Investigation 01](docs/FINDINGS.md#investigation-01) is complete. See the [archive and export instructions](docs/REPRODUCIBILITY.md#10-investigation-01). Keep the six reserved subjects sealed and agree on the next scientific question before launching another batch.
+[Investigation 01](docs/FINDINGS.md#investigation-01) is complete. See the [archive and export instructions](docs/REPRODUCIBILITY.md#10-investigation-01). [Investigation 02](docs/REPRODUCIBILITY.md#13-investigation-02) is configured for sparse discovery. The user will launch the paid batch. Keep the six reserved subjects sealed.

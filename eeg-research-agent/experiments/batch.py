@@ -23,6 +23,15 @@ TURNS = 16
 BUDGET = 1.50
 REPLICATES = 3
 ORDER_SEED = 3101
+# Investigation 02 is opt-in. Keep the archived full-night defaults above.
+SPARSE_NAME = "investigation-02"
+SPARSE_REPLICATES = 5
+SPARSE_TURNS = 32
+SPARSE_BUDGET = 4.00
+SCHEDULES = {
+    "validation": {"draws": 20, "seed": 20261},
+    "final": {"draws": 100, "seed": 20262},
+}
 EXPORT = "20261225T172051432949Z-discovery"
 SCORES = ("switched", "matched", "intervention_on_F", "intervention_on_P")
 USAGE = (
@@ -44,10 +53,25 @@ def run_root(name):
     return runio.RUNS_ROOT / ARCHIVES.get(name, name)
 
 
-def configuration():
-    order = [f"{arm}/{i:02}" for arm in "ABC" for i in range(1, REPLICATES + 1)]
+def configuration(name=None):
+    name = name or NAME
+    sparse = name == SPARSE_NAME
+    arms = "AB" if sparse else "ABC"
+    turns = SPARSE_TURNS if sparse else TURNS
+    replicates = SPARSE_REPLICATES if sparse else REPLICATES
+    schedules = SCHEDULES if sparse else None
+    order = [f"{arm}/{i:02}" for arm in arms for i in range(1, replicates + 1)]
     random.Random(ORDER_SEED).shuffle(order)
     export = runio.RUNS_ROOT / EXPORT
+    digest = runio.file_sha256(export / "manifest.json")
+    if sparse:
+        original = json.loads((ROOT / "results/investigation-01/config.json").read_text())
+        if digest != original["data_sha256"]:
+            raise ValueError("Investigation 02 requires the reviewed discovery export")
+        if schedules["validation"]["seed"] == schedules["final"]["seed"] or any(
+            s["draws"] < 2 for s in schedules.values()
+        ):
+            raise ValueError("Use distinct seeds and repeated draws")
     replay.load_export(export)
     files = [
         Path(__file__).resolve(),
@@ -58,26 +82,27 @@ def configuration():
         ROOT / "sandbox/Dockerfile",
     ]
     return {
-        "name": NAME,
+        "name": name,
+        **({"schedules": schedules} if sparse else {}),
         "phase": 3,
-        "replicates_per_arm": REPLICATES,
+        "replicates_per_arm": replicates,
         "discovery_only": True,
         "validation_limit": 2,
         "fit_seed": 123,
         "model": MODEL,
         "sdk": version("anthropic"),
         "rates_per_million": list(investigate.RATES[MODEL]),
-        "turns": TURNS,
+        "turns": turns,
         "max_output": investigate.MAX_OUTPUT,
-        "budget_usd": BUDGET,
+        "budget_usd": SPARSE_BUDGET if sparse else BUDGET,
         "seed": investigate.SEED,
         "order_seed": ORDER_SEED,
         "order": order,
         "export": EXPORT,
-        "data_sha256": runio.file_sha256(export / "manifest.json"),
+        "data_sha256": digest,
         "image": sandbox.image_id(),
         "sources": {str(p.relative_to(ROOT)): runio.file_sha256(p) for p in files},
-        "prompts": {arm: investigate.brief(arm, TURNS) for arm in "ABC"},
+        "prompts": {arm: investigate.brief(arm, turns, schedules) for arm in arms},
         "tools": investigate.TOOLS,
     }
 
@@ -132,6 +157,7 @@ def aggregate(root, *, output=None):
     """Rebuild both CSVs from the configured slots and their retries."""
     output = root if output is None else output
     config = json.loads((root / "config.json").read_text())
+    metrics = SCORES + (("baseline_switched", "gain") if "schedules" in config else ())
     rows = []
     for slot in config["order"]:
         current = root / slot
@@ -146,7 +172,7 @@ def aggregate(root, *, output=None):
             "replicate": int(rep),
             "attempts": len(attempts),
             "status": "pending",
-            **dict.fromkeys(SCORES),
+            **dict.fromkeys(metrics),
             "failure": "",
             "submission_sha256": "",
         }
@@ -174,7 +200,7 @@ def aggregate(root, *, output=None):
             "perfect_switched": perfect,
             "perfect_fraction_completed": perfect / n if n else None,
         }
-        for key in SCORES:
+        for key in metrics:
             summary[key + "_mean"] = valid[key].mean() if n else None
             summary[key + "_sd"] = valid[key].std() if n > 1 else None
         summary.update({key: group[key].sum() for key in USAGE})
@@ -219,17 +245,18 @@ def execute(root, config):
     print(root / "summary.csv")
 
 
-def main():
-    root = run_root(NAME)
-    if NAME in ARCHIVES:
-        print(f"{NAME} is archived at {root}. Choose a new NAME for a paid batch.")
+def main(name=None):
+    name = name or NAME
+    root = run_root(name)
+    if name in ARCHIVES:
+        print(f"{name} is archived at {root}. Choose a new NAME for a paid batch.")
         return
     if not os.getenv("ANTHROPIC_API_KEY"):
         raise RuntimeError("Set ANTHROPIC_API_KEY before starting the paid batch")
     root.mkdir(parents=True, exist_ok=True)
     with (root / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        execute(root, configuration())
+        execute(root, configuration(name))
 
 
 if __name__ == "__main__":
