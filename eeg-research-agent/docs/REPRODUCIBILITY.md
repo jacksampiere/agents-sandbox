@@ -199,3 +199,25 @@ remain sealed. Development pilots do not enter the batch.
   reports per-arm counts, accuracy means, sample standard deviations, perfect switched
   frequency among completed investigations and resource totals. Failures have no score.
   Compare costs and tool counts with the retry counts in view.
+
+## 12. Observation duration
+
+Run [the fixed methods](../experiments/observation_duration.py) from the project directory with the existing local discovery archive. This uses the project environment, stored epoch features and discovery rows from the active Phase 1 store. No Docker, model inference or new export is needed.
+
+```bash
+PYTHONPATH=src .venv/bin/python experiments/observation_duration.py
+```
+
+The script checks the original export against Investigation 01's frozen configuration, saves the window schedule and checks full-night vectors and predictions before scoring shorter windows. It requires the original discovery export (`20261225T172051432949Z-discovery`), Phase 1 prediction archive (`20261224T233706975557Z-predict`) and tracked C/01 predictions. Each run prints a fresh private directory.
+
+To copy the five reviewed files from the original run into [the report](FINDINGS.md#how-much-eeg-does-the-simple-rule-need), run
+
+```bash
+mkdir -p results/observation-duration
+rsync -rc runs/20261226T174114773342Z-duration/{accuracy.png,leads.png,differences.png,summary.csv,diagnostics.csv} results/observation-duration/
+```
+
+Keep the manifest, schedule, window details, subject scores and predictions in `runs/`. Compare a rerun's aggregate CSVs with the archived copies before updating the report.
+
+- In `summary.csv`, switched loss from full night equals matched loss (`matched_loss`) plus the change in the matched-minus-switched gap (`extra_gap`). A positive `vs_sigma` favors the method over uncalibrated sigma minus theta. Values are proportions. Intervals and omission ranges use fixed subject scores.
+- In `diagnostics.csv`, early, middle and late divide the eligible center range into thirds. Stage imbalance is half the sum of absolute differences in stage proportions between nights, grouped into thirds of the 0–1 scale. Empty pairs have no stage comparison. Each bin weights contributing subjects equally.

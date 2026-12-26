@@ -4,7 +4,7 @@
 
 **In Phase 1, five simple measurements of EEG power identified the medication night every time when both nights used the same lead.** When we switched leads, accuracy fell from 100% to 56%. A simple correction brought it back to 84%, just one correct prediction behind CBraMod, the best-performing pretrained EEG encoder in this study.
 
-[Skip to Investigation 01 and the nine agent runs](#investigation-01)
+[Investigation 01](#investigation-01) · [Shorter observations](#how-much-eeg-does-the-simple-rule-need) · [Investigation 02 plan](#investigation-02)
 
 ## What do FF, PP, FP and PF mean?
 
@@ -161,6 +161,15 @@ One reversed decision rule accounts for the entire drop in C. With three runs pe
 
 [Arm summary](../results/investigation-01/summary.csv) · [Individual scores and costs](../results/investigation-01/investigations.csv) · [Prompts and settings](../results/investigation-01/config.json)
 
+<details>
+<summary>Investigation 01 · Original research prompt</summary>
+
+> You have paired overnight EEG recordings from two experimental conditions. Each subject contributed one control night and one intervention night. Both leads were measured simultaneously on each night. Develop a reproducible method for identifying the intervention night in an unseen subject when only one lead per night is available and the leads differ. Investigate how measurement configuration affects your method. Test competing explanations, report evidence that challenges your preferred approach, and state what the observations cannot establish.
+
+The [frozen configuration](../results/investigation-01/config.json) includes the full instructions, data dictionary and submission contract for each arm.
+
+</details>
+
 ### What did the fixed classifier miss?
 
 The agents noticed that power around 12–16 Hz (sigma) tended to rise relative to power around 4–8 Hz (theta) on the intervention night. Six submissions used the same simple contrast. For each recording, subtract the average log power in theta from the average log power in sigma. Favor the night with the higher score, sometimes after adjusting for the lead.
@@ -207,7 +216,113 @@ All nine agents used all 16 turns. By turn 11, each had [reported an exploratory
 
 The same 16 subjects informed method selection and evaluation. Refitting on 15 subjects cannot undo that selection. The six reserved subjects remain sealed.
 
-A useful next question is **how much EEG does the simple rule need?** Comparing fixed spectral and embedding methods on progressively shorter excerpts would tell us whether a harder version of this task is worth giving to agents.
+## How much EEG does the simple rule need?
+
+**Sigma minus theta identified the intervention night 74% of the time with just five minutes from each night.** It outperformed both fixed encoder classifiers at every duration we tested. Most of the accuracy loss appeared even when we kept the lead the same.
+
+### How did we shorten the recordings?
+
+We set aside one discovery subject at a time. We used the other 15 subjects’ full nights to learn the scoring rules and lead corrections, then applied those same estimates to every observation from the excluded subject. We first checked that the stored epoch features reproduced the full-night results from Phase 1 and Investigation 01’s uncalibrated [C/01 rule](../results/investigation-01/C/01/submission.py).
+
+For each subject we chose 100 pairs of windows in advance, spread across the part of each night where a full hour would fit. We used corresponding relative positions in the two nights. Each five-minute window sat inside a 15-minute window, then a 30-minute window and a 60-minute window, all with the same center. Every method and both leads used the same epochs.
+
+We measured elapsed time between the first and last retained sleep epochs. A five-minute window with two minutes missing contributed three minutes of EEG. If either window contained no retained sleep, we awarded half credit. This happened in 3.8% of five-minute pairs and 1.8% of 15-minute pairs.
+
+### How did the methods compare?
+
+The table shows switched accuracy. For the three Phase 1 methods we estimated how much changing from F to P typically shifted the measurements on the **same night** in the 15 training subjects. We subtracted that expected shift when the leads differed, reversing its sign for the opposite switch.
+
+Sigma minus theta simply favors the night with the higher difference between the two log powers. If a lead change multiplies both bands’ power by the same factor, subtracting their logs cancels that effect. The two bands can respond differently, so we also tested a learned lead correction for this score. It changed accuracy by less than one percentage point at every duration. We report the original rule without calibration.
+
+| Method | 5 min | 15 min | 30 min | 60 min | Full night |
+|---|---:|---:|---:|---:|---:|
+| **Sigma − theta** | **73.8%** | **75.2%** | **78.6%** | **85.0%** | **100%** |
+| Five-band spectral, corrected | 69.1% | 70.3% | 71.8% | 75.2% | 84.4% |
+| CBraMod, corrected | 67.8% | 68.6% | 71.2% | 75.8% | 87.5% |
+| LaBraM, corrected | 58.3% | 60.1% | 61.0% | 61.2% | 62.5% |
+
+![Switched accuracy with and without lead correction across observation durations.](../results/observation-duration/accuracy.png)
+
+CBraMod came closer as observations shortened. Its deficit fell from 12.5 percentage points on full nights to 6.1 points at five minutes. The 95% paired bootstrap interval for that change ranged from a 2.1-point widening to a 15.6-point narrowing.
+
+At five minutes, the 95% paired bootstrap interval for sigma minus theta’s advantage over corrected CBraMod ran from 1.6 to 10.8 points. Sigma minus theta stayed ahead when we omitted any one subject’s scores.
+
+![Paired differences in switched accuracy. Values below zero favor uncalibrated sigma minus theta.](../results/observation-duration/differences.png)
+
+### Did switching leads become more disruptive?
+
+For sigma minus theta, shortening both nights to five minutes cost **26.2 percentage points** of switched accuracy. We had already lost **24.6 points** with matching leads. Switching leads accounted for the remaining 1.6 points.
+
+| Observation | Same lead | Switched leads | Switching penalty |
+|---|---:|---:|---:|
+| 5 min | 75.4% | 73.8% | 1.6 pp |
+| 15 min | 77.8% | 75.2% | 2.7 pp |
+| 30 min | 80.8% | 78.6% | 2.3 pp |
+| 60 min | 88.4% | 85.0% | 3.4 pp |
+| Full night | 100% | 100% | 0 pp |
+
+All three corrected Phase 1 methods showed smaller switching penalties at five minutes than on full nights. The gap can shrink as both comparisons become difficult. That alone tells us little about how much the underlying measurements differ between leads.
+
+![Matched and switched accuracy for each method as observations shorten.](../results/observation-duration/leads.png)
+
+### Did it matter which five minutes we observed?
+
+Sigma minus theta achieved 80.4% switched accuracy early in the night, 76.8% in the middle and 64.3% late. When the two windows contained similar proportions of sleep stages, accuracy was 85.3%. With the largest differences in stage composition it was 66.3%. Time of night, sleep composition and missing observations varied together, so we cannot isolate their contributions.
+
+We averaged both switch directions and all windows within each subject, then resampled the 16 subjects together with all their scores 2,000 times. Repeated windows help describe these nights. They give us no additional independent subjects, and the same discovery cohort informed the choice of sigma minus theta.
+
+We used each encoder in just one way. We averaged its features across the available epochs and asked which night looked more like the average intervention-associated change learned from the other subjects. An agent could use the same features differently. Would that help once the simple rule started making mistakes?
+
+[Estimates and paired intervals](../results/observation-duration/summary.csv) · [Time and stage comparisons](../results/observation-duration/diagnostics.csv) · [Reproduce the analysis](REPRODUCIBILITY.md#12-observation-duration)
+
+## Investigation 02
+
+### Can agents advance beyond an established method?
+
+**Given an established conventional method and evidence of its limitations, does access to pretrained EEG representations enable autonomous research agents to make further scientific progress?**
+
+We plan to give agents full nights for investigation and fitting, then ask them to identify the intervention night from 15 minutes per night. At that duration the simple rule gets about three comparisons in four right. There is room to improve, and agents can examine variation across up to 30 sleep epochs per observation. Five minutes would give them at most ten.
+
+### What will we tell the agents?
+
+Investigation 01 showed that agents could discover sigma minus theta independently. Giving both arms the rule and its full-night and 15-minute switched accuracy lets them spend their limited time testing whether they can improve on it. It also lets the second investigation build directly on a result from the first.
+
+We will withhold the other methods’ results, matched-lead performance, the effects of correction, other durations, time and sleep-stage findings, and previous agent strategies. The dataset, intervention and encoder names will remain concealed.
+
+A successful prior result may anchor agents to small spectral refinements or discourage them from exploring the embeddings. We will explicitly allow agents to discard the rule and ask for evidence supporting their choice. They may also keep it. Requiring an improvement could reward a chance gain on these 16 subjects.
+
+Running with and without the prior findings would let us measure the effect of disclosure, but would halve the independent runs per comparison at a fixed budget. We chose to repeat the comparison with the baseline disclosed. We can assess what representation access adds under that condition. We cannot estimate the effect of disclosure itself.
+
+### What will differ between investigations?
+
+Both arms will have the same research prompt, full-night discovery recordings, sleep stages, spectra, five bands and Python tools. We will keep the model, budget and observation schedule the same across arms. Each run will start with a fresh context and workspace.
+
+**Arm A** will use these conventional inputs alone. **Arm B** will also receive two sets of frozen EEG embeddings. Agents will know that each contains 200 numbers per epoch computed separately for each lead. They will receive no information about how the encoders were trained. Use of these features will be optional.
+
+None of the three agents offered geometry helpers in Investigation 01 used them. Agents can calculate the same quantities in Python. Omitting that third arm lets us devote more runs to the comparison between conventional access alone (A) and conventional access plus representations (B).
+
+<details>
+<summary>Investigation 02 · Proposed research prompt</summary>
+
+> You have paired overnight EEG recordings from two experimental conditions. Each subject contributed one control night and one intervention night. Both leads were measured simultaneously on each night.
+>
+> Your primary goal is to identify the intervention night as accurately as possible in an unseen subject. Develop a reproducible prediction method. You have full nights for investigation and fitting. At prediction time you receive one 15-minute observation from each night, with a different lead on each night.
+>
+> **Prior findings**
+>
+> For each observation, a previous method averaged natural-log power in the 12–16 Hz band across retained sleep epochs and subtracted the corresponding average in the 4–8 Hz band. It predicted that the night with the higher score was the intervention night.
+>
+> This rule uses no fitted parameters or lead-specific calibration. On the same 16 discovery subjects available to you, it achieved 100% switched-lead accuracy on full nights and approximately 75% on repeated 15-minute observations.
+>
+> **Choosing your method**
+>
+> You may retain, modify or abandon the previous method. Compare plausible alternatives on the same observations. Use prediction errors, including errors when leads change, to guide your choice. You do not need to beat the previous method to justify your submission.
+>
+> Submit a runnable prediction procedure and a short scientific report. Give the evidence for your final choice, how it compared with the previous method, and the strongest limitation or counterevidence you found.
+
+</details>
+
+We will assess predictive accuracy separately from the evidence supporting each submission. The six reserved subjects remain sealed until the final evaluation procedure is frozen.
 
 ## Supporting measurements
 
