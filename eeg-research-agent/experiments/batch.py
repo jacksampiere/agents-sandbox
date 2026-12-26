@@ -15,7 +15,9 @@ sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 from experiments import investigate
 from leadshift import replay, runio, sandbox
 
-NAME = "01-sonnet46-16t"
+NAME = "investigation-01"
+# Preserve original run IDs and hashes for archived batches.
+ARCHIVES = {"investigation-01": "phase3/01-sonnet46-16t"}
 MODEL = "claude-sonnet-4-6"
 TURNS = 16
 BUDGET = 1.50
@@ -34,6 +36,12 @@ USAGE = (
     "validate",
     "submit",
 )
+
+
+def run_root(name):
+    if not name.startswith("investigation-") or not name.removeprefix("investigation-").isdigit():
+        raise ValueError("Use an investigation number, e.g. investigation-01")
+    return runio.RUNS_ROOT / ARCHIVES.get(name, name)
 
 
 def configuration():
@@ -120,8 +128,9 @@ def attempt(path, config):
     return row
 
 
-def aggregate(root):
-    """Rebuild both CSVs offline from only the nine configured slots and their retries."""
+def aggregate(root, *, output=None):
+    """Rebuild both CSVs from the configured slots and their retries."""
+    output = root if output is None else output
     config = json.loads((root / "config.json").read_text())
     rows = []
     for slot in config["order"]:
@@ -171,9 +180,9 @@ def aggregate(root):
         summary.update({key: group[key].sum() for key in USAGE})
         summaries.append(summary)
     for name, table in [("investigations", frame), ("summary", pd.DataFrame(summaries))]:
-        pending = root / f"{name}.tmp"
+        pending = output / f"{name}.tmp"
         table.to_csv(pending, index=False, float_format="%.9g")
-        pending.replace(root / f"{name}.csv")
+        pending.replace(output / f"{name}.csv")
     return rows
 
 
@@ -211,9 +220,12 @@ def execute(root, config):
 
 
 def main():
+    root = run_root(NAME)
+    if NAME in ARCHIVES:
+        print(f"{NAME} is archived at {root}. Choose a new NAME for a paid batch.")
+        return
     if not os.getenv("ANTHROPIC_API_KEY"):
         raise RuntimeError("Set ANTHROPIC_API_KEY before starting the paid batch")
-    root = runio.RUNS_ROOT / "phase3" / NAME
     root.mkdir(parents=True, exist_ok=True)
     with (root / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

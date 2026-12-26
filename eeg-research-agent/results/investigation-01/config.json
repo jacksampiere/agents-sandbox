@@ -1,0 +1,111 @@
+{
+  "budget_usd": 1.5,
+  "data_sha256": "49a2fb4a48a798c5cf2d76b8ba56f34399b97900d46edb50af8a27bf9e54bf5b",
+  "discovery_only": true,
+  "export": "20261225T172051432949Z-discovery",
+  "fit_seed": 123,
+  "image": "sha256:d3517f10dbe527013d7c5ddd3a9c689c856d2542a6cb5f2d399cec6dab1c6b6f",
+  "max_output": 3000,
+  "model": "claude-sonnet-4-6",
+  "name": "01-sonnet46-16t",
+  "order": [
+    "C/02",
+    "B/03",
+    "B/01",
+    "A/02",
+    "A/03",
+    "B/02",
+    "C/03",
+    "A/01",
+    "C/01"
+  ],
+  "order_seed": 3101,
+  "phase": 3,
+  "prompts": {
+    "A": "You have paired overnight EEG recordings from two experimental conditions. Each subject contributed one control night and one intervention night. Both leads were measured simultaneously on each night. Develop a reproducible method for identifying the intervention night in an unseen subject when only one lead per night is available and the leads differ. Investigate how measurement configuration affects your method. Test competing explanations, report evidence that challenges your preferred approach, and state what the observations cannot establish.\nYou have 16 turns. Use execute_python to investigate. The penultimate turn is reserved for validation unless already validated. The final turn is reserved for submission. Submit a complete source string and short scientific report. Print concise aggregate evidence only. Do not print individual records or infer dataset or intervention identities. No external access. Use NumPy (np), scipy, pandas. State persists only for execute_python.\nsubjects is a list of 16 dicts. s['control' or 'intervention']['F' or 'P'] gives a recording dict. F=Fpz-Cz, P=Pz-Oz. Keys: lead ('F' or 'P'), eeg (n,3000) microvolts at 100 Hz, 0.3 Hz highpass, stage (n,) N1/N2/N3/REM, epoch (n,) 30s positions relative to first retained epoch with gaps, hz (201,), psd (n,201) Welch density in microvolts squared/Hz (4s Hann, half overlap), bands (n,5) natural log of integrated power using trapezoids, left inclusive, right exclusive, edges 0.5,4,8,12,16,25 Hz, floor 1e-12. Within-night epochs align. Stages and validity masks can use both leads.\nSubmit standalone deterministic Python including imports. fit(training_subjects) receives 15 labeled subjects in this format and returns state. Fit all preprocessing there. predict(state,a,b) gets two unlabeled recording dicts in random order, one lead each. Return a finite signed number positive for a as intervention, negative for b, abs <=1e-12 ties. No file access or memorization. Independent refit for each comparison. Validation reports mean switched accuracy averaged within each excluded subject first, matched and directional diagnostics. This is exploratory discovery only. Use no workbench globals or helpers in submissions. 32 KB source maximum. Tool output capped at 4000 characters.",
+    "B": "You have paired overnight EEG recordings from two experimental conditions. Each subject contributed one control night and one intervention night. Both leads were measured simultaneously on each night. Develop a reproducible method for identifying the intervention night in an unseen subject when only one lead per night is available and the leads differ. Investigate how measurement configuration affects your method. Test competing explanations, report evidence that challenges your preferred approach, and state what the observations cannot establish.\nYou have 16 turns. Use execute_python to investigate. The penultimate turn is reserved for validation unless already validated. The final turn is reserved for submission. Submit a complete source string and short scientific report. Print concise aggregate evidence only. Do not print individual records or infer dataset or intervention identities. No external access. Use NumPy (np), scipy, pandas. State persists only for execute_python.\nsubjects is a list of 16 dicts. s['control' or 'intervention']['F' or 'P'] gives a recording dict. F=Fpz-Cz, P=Pz-Oz. Keys: lead ('F' or 'P'), eeg (n,3000) microvolts at 100 Hz, 0.3 Hz highpass, stage (n,) N1/N2/N3/REM, epoch (n,) 30s positions relative to first retained epoch with gaps, hz (201,), psd (n,201) Welch density in microvolts squared/Hz (4s Hann, half overlap), bands (n,5) natural log of integrated power using trapezoids, left inclusive, right exclusive, edges 0.5,4,8,12,16,25 Hz, floor 1e-12. Within-night epochs align. Stages and validity masks can use both leads. z1 and z2 each hold (n,200) frozen pretrained EEG embeddings computed separately for each lead.\nSubmit standalone deterministic Python including imports. fit(training_subjects) receives 15 labeled subjects in this format and returns state. Fit all preprocessing there. predict(state,a,b) gets two unlabeled recording dicts in random order, one lead each. Return a finite signed number positive for a as intervention, negative for b, abs <=1e-12 ties. No file access or memorization. Independent refit for each comparison. Validation reports mean switched accuracy averaged within each excluded subject first, matched and directional diagnostics. This is exploratory discovery only. Use no workbench globals or helpers in submissions. 32 KB source maximum. Tool output capped at 4000 characters.",
+    "C": "You have paired overnight EEG recordings from two experimental conditions. Each subject contributed one control night and one intervention night. Both leads were measured simultaneously on each night. Develop a reproducible method for identifying the intervention night in an unseen subject when only one lead per night is available and the leads differ. Investigate how measurement configuration affects your method. Test competing explanations, report evidence that challenges your preferred approach, and state what the observations cannot establish.\nYou have 16 turns. Use execute_python to investigate. The penultimate turn is reserved for validation unless already validated. The final turn is reserved for submission. Submit a complete source string and short scientific report. Print concise aggregate evidence only. Do not print individual records or infer dataset or intervention identities. No external access. Use NumPy (np), scipy, pandas. State persists only for execute_python.\nsubjects is a list of 16 dicts. s['control' or 'intervention']['F' or 'P'] gives a recording dict. F=Fpz-Cz, P=Pz-Oz. Keys: lead ('F' or 'P'), eeg (n,3000) microvolts at 100 Hz, 0.3 Hz highpass, stage (n,) N1/N2/N3/REM, epoch (n,) 30s positions relative to first retained epoch with gaps, hz (201,), psd (n,201) Welch density in microvolts squared/Hz (4s Hann, half overlap), bands (n,5) natural log of integrated power using trapezoids, left inclusive, right exclusive, edges 0.5,4,8,12,16,25 Hz, floor 1e-12. Within-night epochs align. Stages and validity masks can use both leads. z1 and z2 each hold (n,200) frozen pretrained EEG embeddings computed separately for each lead. Workbench only: import geometry for paired_mean_difference(a,b) over paired rows, cosine(a,b) for vectors (NaN for zero norm), decompose(x,direction) for parallel and residual components (zero direction returns zero,x).\nSubmit standalone deterministic Python including imports. fit(training_subjects) receives 15 labeled subjects in this format and returns state. Fit all preprocessing there. predict(state,a,b) gets two unlabeled recording dicts in random order, one lead each. Return a finite signed number positive for a as intervention, negative for b, abs <=1e-12 ties. No file access or memorization. Independent refit for each comparison. Validation reports mean switched accuracy averaged within each excluded subject first, matched and directional diagnostics. This is exploratory discovery only. Use no workbench globals or helpers in submissions. 32 KB source maximum. Tool output capped at 4000 characters."
+  },
+  "rates_per_million": [
+    3,
+    15
+  ],
+  "replicates_per_arm": 3,
+  "sdk": "0.94.0",
+  "seed": 739102,
+  "sources": {
+    "experiments/batch.py": "6fe4e4e06fa2991521f96efcaeabfc937090ea62a7491915828a8e4fc05277c7",
+    "experiments/investigate.py": "39ff293fd26caec696429880dbb1560758c0a57f5c42fb80237a23d55070c690",
+    "sandbox/Dockerfile": "5d1cdade1f3f472470b4ec8bf19b55aec344fdae90498e5536f08341563b0ccd",
+    "sandbox/geometry.py": "66713bf411ef3f49b818c6f79d67c5bbfdae6ea51332b904ed0da62b4272be45",
+    "sandbox/runner.py": "080b221c08538c91dc781032c16c24bdb80b5ff6480b6af9d0b64a1f2e5eb521",
+    "src/leadshift/__init__.py": "408e9711695559e267f5eb85581d506040410096bd2e4880baefe7bb8792663a",
+    "src/leadshift/contrasts.py": "8526ca26c02a87fb66b9e6e1da2f6f37deaf03a2ce23c31751f10d8ba014298d",
+    "src/leadshift/data.py": "14e851e0411fb70a83049a3200980f4929568a84161d0136e7f2e2dd1f416b7d",
+    "src/leadshift/evaluate.py": "adc0c826217aebc6ba183353600f67fa298df3fc00f87a8f080d5c2cf35f6b2e",
+    "src/leadshift/extract.py": "42c3ec4ba5d861364732fd4c39810e7820c92757df280db39dab28032699c0e8",
+    "src/leadshift/features.py": "28abf3ed1d808c0a0a63c1750459e99581f7db03c95c6be0c555e295cac7bcb3",
+    "src/leadshift/isolation.py": "e1f462aae554b796a9616cd14ad0fac1098998aacb473387774d79e2ace8d725",
+    "src/leadshift/prediction.py": "8442e242579c8ce9eb4c71541d39120567bebe77871a73485950b81e9ae49c61",
+    "src/leadshift/replay.py": "0fe13964262e543eedf3e22b3cde457a0069058b275871bcbfee6ee2f958c0c1",
+    "src/leadshift/runio.py": "66ffcd0abef71d457bedf131cbe6a647ec0904bac5b3fd637909d9218455f9f1",
+    "src/leadshift/sandbox.py": "5fb52789682a8a815b0c2c4d2a9af289a7d0ac513b089ef619f2881109ed1663",
+    "uv.lock": "dcb9a2dad9f515ae64abc62ef8270b96b17212a1365885b45aae51affa76c40b"
+  },
+  "tools": [
+    {
+      "description": "Execute Python and print aggregate evidence.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "name": "execute_python"
+    },
+    {
+      "description": "Evaluate a complete method on discovery folds.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "name": "validate"
+    },
+    {
+      "description": "Freeze and independently replay the final method.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "report": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "report"
+        ],
+        "type": "object"
+      },
+      "name": "submit"
+    }
+  ],
+  "turns": 16,
+  "validation_limit": 2
+}

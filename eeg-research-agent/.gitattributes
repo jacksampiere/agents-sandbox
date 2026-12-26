@@ -1,0 +1,6 @@
+# Preserve the original bytes of the archived batch across Git checkouts.
+results/investigation-*/**/*.json -text
+results/investigation-*/**/*.jsonl -text
+results/investigation-*/*.csv -text
+results/investigation-*/**/submission.py -text -whitespace
+results/investigation-*/**/report.md -text -whitespace

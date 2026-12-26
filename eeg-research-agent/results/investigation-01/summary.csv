@@ -1,0 +1,4 @@
+arm,planned,complete,agent_failures,infrastructure_failures,pending,perfect_switched,perfect_fraction_completed,switched_mean,switched_sd,matched_mean,matched_sd,intervention_on_F_mean,intervention_on_F_sd,intervention_on_P_mean,intervention_on_P_sd,elapsed_s,estimated_usd,unconfirmed_usd,input_tokens,output_tokens,turns,execute_python,validate,submit
+A,3,3,0,0,0,2,0.666666667,0.979166667,0.0360843918,0.989583333,0.0180421959,0.979166667,0.0360843918,0.979166667,0.0360843918,791.904764,1.835907,0,434014,35591,48,42,3,3
+B,3,3,0,0,0,3,1,1,0,1,0,1,0,1,0,854.505424,1.709124,0,399138,34114,48,42,3,3
+C,3,3,0,0,0,2,0.666666667,0.666666667,0.577350269,0.666666667,0.577350269,0.666666667,0.577350269,0.666666667,0.577350269,765.160782,1.453665,0,333460,30219,48,42,3,3

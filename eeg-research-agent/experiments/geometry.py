@@ -6,8 +6,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from experiments.phase1_results import public_results
 from leadshift import PROJECT_ROOT, contrasts, data, evaluate, extract, runio
 
 SEED = 41
@@ -109,6 +111,8 @@ def main():
             "artifacts": {"geometry": "geometry.parquet", "folds": "geometry_folds.parquet"},
         },
     )
+    with public_results(out, "geometry") as stage:
+        table.to_csv(stage / "summary.csv", index=False)
     print(
         table[
             [

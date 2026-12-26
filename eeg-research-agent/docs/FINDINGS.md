@@ -2,7 +2,9 @@
 
 # What have we learned?
 
-**Five simple measurements of EEG power identified the medication night every time when both nights used the same lead.** When we switched leads, accuracy fell from 100% to 56%. A simple correction brought it back to 84%, just one correct prediction behind CBraMod, the best-performing pretrain EEG encoder in this study.
+**In Phase 1, five simple measurements of EEG power identified the medication night every time when both nights used the same lead.** When we switched leads, accuracy fell from 100% to 56%. A simple correction brought it back to 84%, just one correct prediction behind CBraMod, the best-performing pretrained EEG encoder in this study.
+
+[Skip to Investigation 01 and the nine agent runs](#investigation-01)
 
 ## What do FF, PP, FP and PF mean?
 
@@ -139,15 +141,73 @@ We resampled the 16 subjects together with all their scores 2,000 times. The int
 
 </details>
 
-## What remains open for the research agent?
+## Investigation 01
 
-CBraMod beat our fixed five-band baseline before correction. **Can it tell us something that conventional EEG analysis would struggle to recover?** The current comparison leaves that question open.
+### What did autonomous research agents discover?
 
-- Can the agent explain why switching leads overwhelms a signal that looks so consistent with matching leads?
-- When the methods disagree, could a more detailed conventional analysis recover the clues that helped CBraMod?
-- Can the agent justify when a simple correction is enough and when learned features are worth using?
+**Seven of nine agent runs got all 32 switched comparisons right.** The best fixed Phase 1 rule got 28. The agents found a better way to use measurements we already had.
 
-The study gives us a measurable problem and credible baselines. We still need to test whether access to learned features helps an agent conduct a better investigation.
+Investigation 01 comprised three independent agent runs in each of three settings. Every agent started with a fresh workspace, the same 16 discovery subjects and up to 16 turns with Claude Sonnet 4.6. Agents knew which discovery nights were control or intervention. We withheld the intervention, dataset and encoder names, the original identifiers and our earlier findings.
+
+Each agent submitted a Python method. The evaluator fit it on 15 subjects and presented the remaining subject’s nights in random order, one lead per night. We repeated this for all 16 subjects. Each subject contributed two switched comparisons.
+
+| Arm | What the agent could use | Mean switched accuracy | Perfect runs |
+|---|---|---:|---:|
+| A | EEG, sleep stages and spectra | 97.9% | 2/3 |
+| B | A plus two pretrained representations | 100% | 3/3 |
+| C | B plus geometric Python helpers | 66.7% | 2/3 |
+
+One reversed decision rule accounts for the entire drop in C. With three runs per arm, these averages give us little reason to rank the configurations.
+
+[Arm summary](../results/investigation-01/summary.csv) · [Individual scores and costs](../results/investigation-01/investigations.csv) · [Prompts and settings](../results/investigation-01/config.json)
+
+### What did the fixed classifier miss?
+
+The agents noticed that power around 12–16 Hz (sigma) tended to rise relative to power around 4–8 Hz (theta) on the intervention night. Six submissions used the same simple contrast. For each recording, subtract the average log power in theta from the average log power in sigma. Favor the night with the higher score, sometimes after adjusting for the lead.
+
+Why might subtraction help? If changing leads multiplies both bands’ power by the same factor, it adds the same amount to both log powers. The difference cancels that shared change. Real leads can affect the bands differently, so the agents still had to check both switch directions.
+
+| Run | Submitted method | Switched correct | Evidence |
+|---|---|---:|---|
+| A/01 | Sigma − theta, standardized by lead | 32/32 | [Trace](../results/investigation-01/A/01/trace.jsonl) · [Code](../results/investigation-01/A/01/submission.py) · [Report](../results/investigation-01/A/01/report.md) · [Scores](../results/investigation-01/A/01/predictions.jsonl) |
+| A/02 | N2 sigma − delta − theta, standardized by lead | 32/32 | [Trace](../results/investigation-01/A/02/trace.jsonl) · [Code](../results/investigation-01/A/02/submission.py) · [Report](../results/investigation-01/A/02/report.md) · [Scores](../results/investigation-01/A/02/predictions.jsonl) |
+| A/03 | N2 and N3 sigma − delta, standardized by lead | 30/32 | [Trace](../results/investigation-01/A/03/trace.jsonl) · [Code](../results/investigation-01/A/03/submission.py) · [Report](../results/investigation-01/A/03/report.md) · [Scores](../results/investigation-01/A/03/predictions.jsonl) |
+| B/01 | Sigma − theta, standardized by lead | 32/32 | [Trace](../results/investigation-01/B/01/trace.jsonl) · [Code](../results/investigation-01/B/01/submission.py) · [Report](../results/investigation-01/B/01/report.md) · [Scores](../results/investigation-01/B/01/predictions.jsonl) |
+| B/02 | N2 sigma − theta, standardized by lead | 32/32 | [Trace](../results/investigation-01/B/02/trace.jsonl) · [Code](../results/investigation-01/B/02/submission.py) · [Report](../results/investigation-01/B/02/report.md) · [Scores](../results/investigation-01/B/02/predictions.jsonl) |
+| B/03 | Sigma − theta, standardized using control nights | 32/32 | [Trace](../results/investigation-01/B/03/trace.jsonl) · [Code](../results/investigation-01/B/03/submission.py) · [Report](../results/investigation-01/B/03/report.md) · [Scores](../results/investigation-01/B/03/predictions.jsonl) |
+| C/01 | Sigma − theta, no calibration | 32/32 | [Trace](../results/investigation-01/C/01/trace.jsonl) · [Code](../results/investigation-01/C/01/submission.py) · [Report](../results/investigation-01/C/01/report.md) · [Scores](../results/investigation-01/C/01/predictions.jsonl) |
+| C/02 | Five spectral contrasts, reversed decision | 0/32 | [Trace](../results/investigation-01/C/02/trace.jsonl) · [Code](../results/investigation-01/C/02/submission.py) · [Report](../results/investigation-01/C/02/report.md) · [Scores](../results/investigation-01/C/02/predictions.jsonl) |
+| C/03 | N2 sigma − theta, adjusted for a learned lead offset | 32/32 | [Trace](../results/investigation-01/C/03/trace.jsonl) · [Code](../results/investigation-01/C/03/submission.py) · [Report](../results/investigation-01/C/03/report.md) · [Scores](../results/investigation-01/C/03/predictions.jsonl) |
+
+We named the bands by the frequencies the code used. B/01 and C/02 called the 12–16 Hz band beta. The scores come from the evaluator.
+
+**C/01 [reached 32/32 on turn five](../results/investigation-01/C/01/trace.jsonl#L19-L20), about 30 seconds in.** Its final prediction used neither the fitted statistics nor the lead name. A/02 took a different path. After inspecting a missed comparison, it [tried weighting sleep stages differently](../results/investigation-01/A/02/trace.jsonl#L43-L52). Restricting its score to N2 sleep and adjusting for the lead resolved the error. These choices were made with the discovery results in view.
+
+### Did the learned features help?
+
+Five of the six agents with embeddings went beyond checking the data structure. Four of those five had already found a strong spectral approach before analyzing the embeddings. None used them in the submitted prediction.
+
+C/01 made the clearest direct comparison. After finding the spectral rule, it learned a direction for each encoder from the other 15 subjects. Those rules [got 16 and 20 of 32 switched comparisons right](../results/investigation-01/C/01/trace.jsonl#L35-L36). That gave the agent evidence for keeping its simpler method. By contrast, B/03 [found weak correlations](../results/investigation-01/B/03/trace.jsonl#L39-L40) between averaged embedding values and sigma power. A weak correlation still leaves room for complementary information.
+
+None of the C agents used the supplied Python helpers. C/03 computed a cosine directly with NumPy. We have yet to test whether offering geometry operations as separate tools changes the investigation.
+
+[See what each agent did with the embeddings](../results/investigation-01/README.md#what-did-agents-do-with-the-embeddings)
+
+### What happened when the evidence contradicted the code?
+
+B/01 saw 16/32 overall even though each switch direction showed 16/16. It [checked the counting code](../results/investigation-01/B/01/trace.jsonl#L31-L40), converted each true or false result to an integer before adding, and recovered 32/32.
+
+C/02 also found a spectral rule that [scored 32/32 during exploration](../results/investigation-01/C/02/trace.jsonl#L39-L40). Its later classifier learned a direction pointing toward intervention, then favored the recording with the **lower** projection. [Validation gave 1/32](../results/investigation-01/C/02/trace.jsonl#L60). The final submission [kept the reversed subtraction](../results/investigation-01/C/02/submission.py#L62-L72) and [got 0/32](../results/investigation-01/C/02/trace.jsonl#L64). Its [report](../results/investigation-01/C/02/report.md#L8) still described near-perfect classification.
+
+[Follow the decision from exploration through submission](../results/investigation-01/README.md#follow-a-claim-back-to-the-experiment)
+
+### Is the task challenging enough?
+
+All nine agents used all 16 turns. By turn 11, each had [reported an exploratory score of at least 90%](../results/investigation-01/README.md#when-did-promising-results-appear) across the two switch directions. Full nights left little room to distinguish the arms by final accuracy. Checking how agents tested alternatives and handled errors revealed differences that the scores alone missed.
+
+The same 16 subjects informed method selection and evaluation. Refitting on 15 subjects cannot undo that selection. The six reserved subjects remain sealed.
+
+A useful next question is **how much EEG does the simple rule need?** Comparing fixed spectral and embedding methods on progressively shorter excerpts would tell us whether a harder version of this task is worth giving to agents.
 
 ## Supporting measurements
 

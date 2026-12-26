@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from experiments import predict
+from experiments import phase1_results, predict
 from leadshift import data, evaluate, extract, prediction, runio
 from tests import synthetic
 
@@ -66,7 +66,22 @@ def test_synthetic_run(tmp_path, monkeypatch):
         return pairs.select(split.discovery)
 
     monkeypatch.setattr(data, "discovery_pairs", synthetic_pairs)
+    public = tmp_path / "results"
+    public.mkdir()
+    monkeypatch.setattr(phase1_results, "RESULTS", public)
+    reference = {
+        "split": {"digest": split.digest, "n_discovery": len(split.discovery)},
+        "input_sha256": {p.name: runio.file_sha256(p) for p in (key, data.SPLIT_PATH)},
+        "prediction": {"tie_tolerance": evaluate.TIE_TOL},
+    }
+    (public / "provenance.json").write_text(json.dumps(reference))
     predict.main()
+    assert {p.name for p in (public / "prediction").iterdir()} == {
+        "summary.csv",
+        "switch_counts.csv",
+        "accuracy.png",
+        "subjects.png",
+    }
     (out,) = runio.RUNS_ROOT.iterdir()
     manifest = json.loads((out / "manifest.json").read_text())
     assert manifest["split"]["digest"] == split.digest

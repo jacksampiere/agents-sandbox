@@ -89,9 +89,13 @@ From `eeg-research-agent/` with the active feature store, run `uv run python exp
 - `views.parquet` records each prediction. The scorer stores first minus second in `signed`, the opposite sign to B minus A in the study. The evaluator orients `margin` so positive favors medication. Both use the same tie tolerance.
 - `manifest.json` records the split digest, inputs, settings and seeds.
 
-## 8. Publish reviewed results
+## 8. Check the tracked results
 
-Normal runs leave the [published evidence](../results/) unchanged. After reviewing the latest completed geometry and prediction runs, run `uv run python experiments/publish.py`. It prints both selections, checks that they use the same inputs and frozen split, and refreshes the aggregate tables, figures and provenance. The subject plot uses row numbers. Review the changes alongside [Findings](FINDINGS.md) and commit them together.
+Geometry writes [its summary](../results/geometry/summary.csv) directly. Prediction refreshes
+[the aggregate tables and figures](../results/prediction/) with row numbers in the subject plot.
+Both check the frozen split, input hashes and settings against [the original reference runs](../results/provenance.json)
+before replacing tracked files. A mismatch leaves the new analysis in `runs/` for inspection.
+Check `git diff -- results/` after a rerun. Review any changes alongside [Findings](FINDINGS.md).
 
 Keep the full `runs/` archive local. If upgrading an older checkout with timestamped folders in `results/`, move those folders intact into `runs/` before using the existing feature store. Historical manifests retain their original paths.
 
@@ -138,14 +142,39 @@ Each comparison refits in a fresh container. Failures leave partial runs without
 score. Discovery validation can reflect selection on all 16 subjects. Keep development runs
 out of formal comparisons and the six reserved subjects sealed.
 
-## 10. Phase 3 exploratory batch
+## 10. Investigation 01
 
-Start Docker, use the pilot image and set `ANTHROPIC_API_KEY` on the host. From
-`eeg-research-agent/`, launch or resume the paid batch with
+**Investigation 01** is the first batch of nine agent runs. Its original name, `01-sonnet46-16t`, remains in the frozen configuration and private run IDs. The [batch runner](../experiments/batch.py) maps the public name to that archive. No files need to be moved by hand.
+
+The directory structure is the same in both locations. For example, [A/01/trace.jsonl](../results/investigation-01/A/01/trace.jsonl) is a byte-for-byte copy of `runs/phase3/01-sonnet46-16t/A/01/trace.jsonl`. The [reading guide](../results/investigation-01/README.md) links specific claims to the original trace lines.
+
+### Copy the evidence offline
+
+From `eeg-research-agent/`, copy the nine reviewed runs and three batch files directly from the original archive. This preserves all 57 files byte for byte, skips the local lock file and leaves the evidence README untouched.
+
+```bash
+rsync -rc runs/phase3/01-sonnet46-16t/{A,B,C,config.json,investigations.csv,summary.csv} results/investigation-01/
+```
+
+The validation and prediction files retain the public dataset IDs of the 16 discovery subjects. The evaluator added those IDs when recording scores. The agent saw only local row numbers. Keep the private mapping, reserved data, credentials and recordings out of Git. Review the contents of any new batch before copying it, including the agent's tool output.
+
+```bash
+git add -- docs/FINDINGS.md results/investigation-01/
+git diff --cached --stat
+git commit -m "Document Investigation 01 with original agent traces and scored submissions"
+```
+
+To replay an original submission locally with Docker, use the [saved-method command](#9-discovery-development-pilot) with an original run ID such as `phase3/01-sonnet46-16t/A/01`.
+
+## 11. Launch or resume a new batch
+
+The default `NAME` in [batch.py](../experiments/batch.py) identifies the completed Investigation 01. It exits without launching any agents. For a new paid batch, choose an unused name such as `investigation-02`, review the settings and start Docker. Set `ANTHROPIC_API_KEY` on the host and run
 
 ```bash
 uv run --group pilot python experiments/batch.py
 ```
+
+New batches write directly to `runs/<NAME>/`. Rerunning the command resumes that batch with its frozen settings. After reviewing the completed batch, adapt the copy command above to copy from `runs/<NAME>/` to `results/<NAME>/` and add a reading guide.
 
 [Batch settings](../experiments/batch.py) select the existing discovery export, Sonnet 4.6,
 three investigations per arm and a randomized sequential order. Each investigation has a fresh
@@ -155,13 +184,12 @@ Presentation seed 739102 is shared across arms. The host checks estimated charge
 each call using the configured rates and a conservative token allowance. The $1.50 limit per
 slot includes retries ($13.50 total). This is a client-side estimate.
 
-The first launch freezes `runs/phase3/01-sonnet46-16t/config.json`. A changed configuration
+The first launch freezes `runs/<NAME>/config.json`. A changed configuration
 requires restoring the original inputs or choosing a new batch name. The six reserved subjects
 remain sealed. Development pilots do not enter the batch.
 
 - `A/01/` through `C/03/` contain manifests, tool traces, validation records and, on submission,
-  the source, report and per-comparison `predictions.jsonl`. Use the relative run ID
-  `phase3/01-sonnet46-16t/A/01` with `replay_saved` to check a completed method.
+  the source, report and per-comparison `predictions.jsonl`.
 - Agent failures count toward nine. Infrastructure failures or interruptions pause the batch.
   Fix the cause and rerun the command. The runner archives the failed attempt under
   `infrastructure/<arm>/<replicate>/attempt-NN/` and restarts that slot from a fresh context.
@@ -171,12 +199,3 @@ remain sealed. Development pilots do not enter the batch.
   reports per-arm counts, accuracy means, sample standard deviations, perfect switched
   frequency among completed investigations and resource totals. Failures have no score.
   Compare costs and tool counts with the retry counts in view.
-
-Rebuild both CSVs offline after stopping the batch with
-
-```bash
-.venv/bin/python -c 'from experiments.batch import aggregate, runio, NAME; aggregate(runio.RUNS_ROOT / "phase3" / NAME)'
-```
-
-Keep full runs local. Review and sanitize summaries, submissions and reports before publishing
-selected copies under `results/phase3/`. Use the traces for later qualitative review.

@@ -21,6 +21,8 @@ pilot = [
 ]
 
 [tool.ruff]
+# Preserve submitted bytes for verification against the archived hashes.
+extend-exclude = ["results/investigation-*/**/submission.py"]
 target-version = "py312"
 line-length = 100
 

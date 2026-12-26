@@ -4,7 +4,7 @@ Can an autonomous research agent tell when a change in a brain recording reflect
 
 In [Sleep-EDF Expanded](https://physionet.org/content/sleep-edfx/1.0.0/), each subject spent one night on placebo and one on temazepam. Two EEG leads recorded each night simultaneously. We can show a method one lead per night, switch leads between nights, and ask which night involved medication. We can then repeat the comparison with the lead held fixed.
 
-**Phase 1 discovery is complete.** With a lead switch, CBraMod outperformed five-band spectra before correction. After correction they differed by one correct comparison across 16 subjects. The six reserved subjects remain sealed. See the [paired results and open questions](docs/FINDINGS.md#how-often-did-the-rules-identify-the-medication-night).
+**[Investigation 01](docs/FINDINGS.md#investigation-01)** tested nine agent runs. Seven got every switched comparison right on the same 16 discovery subjects. All nine submitted spectral methods. The six reserved subjects remain sealed.
 
 ## Start here
 
@@ -16,7 +16,8 @@ Read these in order. No local data or code setup is needed.
 
 ## Working with the project
 
-- [Reviewed results](results/) include aggregate tables and figures. Full experiment runs stay local in `runs/`.
+- `runs/` holds private execution records, including traces, subject scores and unsuccessful attempts. It stays out of Git.
+- [Results](results/) holds reviewed evidence. Phase 1 analyses refresh [geometry](results/geometry/) and [prediction](results/prediction/) directly. The [Investigation 01 archive](results/investigation-01/) mirrors the original traces, code and reports. A [single copy command](docs/REPRODUCIBILITY.md#10-investigation-01) preserves all 57 evidence files byte for byte.
 - [Reproduce the analyses](docs/REPRODUCIBILITY.md) for setup, commands and local outputs.
 - [Build features](experiments/build_features.py), [measure geometry](experiments/geometry.py) and [predict the medication night](experiments/predict.py) are the Phase 1 data and analysis scripts. Reusable operations live in [src/leadshift](src/leadshift/) and synthetic checks in [tests](tests/).
 

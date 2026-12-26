@@ -16,6 +16,7 @@ from leadshift import replay, runio, sandbox
 def harness(tmp_path, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setattr(runio, "RUNS_ROOT", tmp_path)
+    monkeypatch.setattr(batch, "NAME", "investigation-02")
     folder = tmp_path / batch.EXPORT
     folder.mkdir()
     (folder / "manifest.json").write_text("{}")
@@ -75,7 +76,7 @@ def harness(tmp_path, monkeypatch):
     monkeypatch.setitem(
         sys.modules, "anthropic", SimpleNamespace(Anthropic=client, __version__="test")
     )
-    root = tmp_path / "phase3" / batch.NAME
+    root = batch.run_root("investigation-02")
     root.mkdir(parents=True)
     return root, batch.configuration(), sessions, plan
 
@@ -159,3 +160,32 @@ def test_docker_failure_retries_without_charging_agent(harness, monkeypatch):
     assert batch.aggregate(root)[0]["status"] == "infrastructure_failure"
     batch.execute(root, config)
     assert all(row["status"] == "complete" for row in batch.aggregate(root))
+
+
+def test_archived_batch_never_launches(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(runio, "RUNS_ROOT", tmp_path)
+    monkeypatch.setattr(batch, "NAME", "investigation-01")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    batch.main()
+    assert "archived" in capsys.readouterr().out
+    assert not list(tmp_path.iterdir())
+    assert batch.run_root(batch.NAME) == tmp_path / "phase3/01-sonnet46-16t"
+    assert batch.run_root("investigation-02") == tmp_path / "investigation-02"
+
+
+def test_investigation_01_evidence(tmp_path):
+    """Check published summaries without running submissions or touching private data."""
+    root = batch.ROOT / "results/investigation-01"
+    rows = batch.aggregate(root, output=tmp_path)
+    assert len(rows) == 9
+    for filename in ("summary.csv", "investigations.csv"):
+        assert (root / filename).read_bytes() == (tmp_path / filename).read_bytes()
+    for row in rows:
+        slot = root / row["slot"]
+        assert runio.file_sha256(slot / "submission.py") == row["submission_sha256"]
+        predictions = [
+            json.loads(line) for line in (slot / "predictions.jsonl").read_text().splitlines()
+        ]
+        subjects = {p["subject_id"] for p in predictions}
+        assert len(subjects) == 16
+        assert replay.summarize(predictions, subjects) == {k: row[k] for k in batch.SCORES}

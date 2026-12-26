@@ -1,0 +1,118 @@
+{
+  "arm": "B",
+  "data_sha256": "49a2fb4a48a798c5cf2d76b8ba56f34399b97900d46edb50af8a27bf9e54bf5b",
+  "development": false,
+  "elapsed": 267.0299862920074,
+  "environment": {
+    "libraries": {
+      "braindecode": null,
+      "mne": null,
+      "numpy": "2.4.6",
+      "pandas": "3.0.3",
+      "pyarrow": "24.0.0",
+      "scipy": "1.18.1",
+      "torch": null
+    },
+    "machine": "arm64",
+    "platform": "macOS-15.7.9-arm64-arm-64bit",
+    "python": "3.12.12"
+  },
+  "estimated_usd": 0.511194,
+  "export": "20261225T172051432949Z-discovery",
+  "fit_seed": 123,
+  "git": {
+    "branch": "main",
+    "commit": "bf7721617592231f4f56900482c4a6e7a08942e7",
+    "dirty": false,
+    "dirty_paths": []
+  },
+  "helpers": null,
+  "image": "sha256:d3517f10dbe527013d7c5ddd3a9c689c856d2542a6cb5f2d399cec6dab1c6b6f",
+  "limits": {
+    "budget_usd": 1.5,
+    "cpu": 1,
+    "memory_gib": 2,
+    "output": 3000,
+    "timeout_per_exchange": 45,
+    "turns": 16
+  },
+  "model": "claude-sonnet-4-6",
+  "phase": 3,
+  "prior_usd": 0,
+  "prompt": "You have paired overnight EEG recordings from two experimental conditions. Each subject contributed one control night and one intervention night. Both leads were measured simultaneously on each night. Develop a reproducible method for identifying the intervention night in an unseen subject when only one lead per night is available and the leads differ. Investigate how measurement configuration affects your method. Test competing explanations, report evidence that challenges your preferred approach, and state what the observations cannot establish.\nYou have 16 turns. Use execute_python to investigate. The penultimate turn is reserved for validation unless already validated. The final turn is reserved for submission. Submit a complete source string and short scientific report. Print concise aggregate evidence only. Do not print individual records or infer dataset or intervention identities. No external access. Use NumPy (np), scipy, pandas. State persists only for execute_python.\nsubjects is a list of 16 dicts. s['control' or 'intervention']['F' or 'P'] gives a recording dict. F=Fpz-Cz, P=Pz-Oz. Keys: lead ('F' or 'P'), eeg (n,3000) microvolts at 100 Hz, 0.3 Hz highpass, stage (n,) N1/N2/N3/REM, epoch (n,) 30s positions relative to first retained epoch with gaps, hz (201,), psd (n,201) Welch density in microvolts squared/Hz (4s Hann, half overlap), bands (n,5) natural log of integrated power using trapezoids, left inclusive, right exclusive, edges 0.5,4,8,12,16,25 Hz, floor 1e-12. Within-night epochs align. Stages and validity masks can use both leads. z1 and z2 each hold (n,200) frozen pretrained EEG embeddings computed separately for each lead.\nSubmit standalone deterministic Python including imports. fit(training_subjects) receives 15 labeled subjects in this format and returns state. Fit all preprocessing there. predict(state,a,b) gets two unlabeled recording dicts in random order, one lead each. Return a finite signed number positive for a as intervention, negative for b, abs <=1e-12 ties. No file access or memorization. Independent refit for each comparison. Validation reports mean switched accuracy averaged within each excluded subject first, matched and directional diagnostics. This is exploratory discovery only. Use no workbench globals or helpers in submissions. 32 KB source maximum. Tool output capped at 4000 characters.",
+  "prompt_bytes": 2371,
+  "returned_model": "claude-sonnet-4-6",
+  "run_id": "phase3/01-sonnet46-16t/B/02",
+  "runner": "080b221c08538c91dc781032c16c24bdb80b5ff6480b6af9d0b64a1f2e5eb521",
+  "scores": {
+    "intervention_on_F": 1.0,
+    "intervention_on_P": 1.0,
+    "matched": 1.0,
+    "switched": 1.0
+  },
+  "sdk": "0.94.0",
+  "seed": 739102,
+  "source_hashes": {
+    "investigate.py": "39ff293fd26caec696429880dbb1560758c0a57f5c42fb80237a23d55070c690",
+    "replay.py": "0fe13964262e543eedf3e22b3cde457a0069058b275871bcbfee6ee2f958c0c1",
+    "sandbox.py": "5fb52789682a8a815b0c2c4d2a9af289a7d0ac513b089ef619f2881109ed1663"
+  },
+  "status": "complete",
+  "submission_sha256": "6a226ce316fc614a8d3d414c9fb927cafa6ae0a5a7c7d646d893b09b0966d5b2",
+  "tool_schema_bytes": 705,
+  "tools": [
+    {
+      "description": "Execute Python and print aggregate evidence.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "name": "execute_python"
+    },
+    {
+      "description": "Evaluate a complete method on discovery folds.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "name": "validate"
+    },
+    {
+      "description": "Freeze and independently replay the final method.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "report": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "report"
+        ],
+        "type": "object"
+      },
+      "name": "submit"
+    }
+  ],
+  "written_utc": "2026-12-25T23:35:50.708113+00:00"
+}

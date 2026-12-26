@@ -2,14 +2,17 @@
 
 import sys
 from pathlib import Path
+from shutil import copyfile
 
 import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 from matplotlib.ticker import PercentFormatter
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from experiments.phase1_results import public_results
 from leadshift import PROJECT_ROOT, data, evaluate, extract, prediction, runio
 
 SEED = 41
@@ -153,6 +156,12 @@ def main():
             "artifacts": sorted(p.name for p in out.iterdir()),
         },
     )
+    with public_results(out, "prediction") as stage:
+        for name in ("summary.csv", "switch_counts.csv", "accuracy.png"):
+            copyfile(out / name, stage / name)
+        numbered = scores.reset_index()
+        numbered["subject_id"] = numbered.subject_id.rank(method="dense").astype(int)
+        plot_subjects(numbered.set_index(scores.index.names).sort_index(), stage / "subjects.png")
     print(summary["mean"].unstack("metric").round(4).to_string())
     print(f"Discovery predictions and figures saved to {out}")
 
