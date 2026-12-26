@@ -1,0 +1,66 @@
+{
+  "baselines": [
+    "sigma_theta",
+    "spectral",
+    "labram",
+    "cbramod"
+  ],
+  "config": "7d1f46cfbd69a0355899110cb3832af11e506e63e500d76d8e5195d6695412ed",
+  "draws": 100,
+  "empty_credit": 0.5,
+  "evaluator": "34b2f57b704f897ef24763ff2cc6a58983381aea84123812843d2fc2d8f26150",
+  "export": "49a2fb4a48a798c5cf2d76b8ba56f34399b97900d46edb50af8a27bf9e54bf5b",
+  "image": "sha256:d3517f10dbe527013d7c5ddd3a9c689c856d2542a6cb5f2d399cec6dab1c6b6f",
+  "inputs": {
+    "features/20261224T214046962145Z-build/cbramod/F.parquet": "39d14caaf90a30ae237d8d247db266b003c6d2a405034646096f80292f7511eb",
+    "features/20261224T214046962145Z-build/cbramod/P.parquet": "2e6c1c055c45f0779ab569f3633ee5f3a510cae76e16dc31565218adba1796ba",
+    "features/20261224T214046962145Z-build/labram/F.parquet": "3755b204258742e6b7d834a5fa078e2c2530d8f4ca2b8c43b993d8041deb43d5",
+    "features/20261224T214046962145Z-build/labram/P.parquet": "9cd2f69b016a2cf6f838bfaaa095d3b5202daf4cbfb67dee1dde87ec09c7be9e",
+    "features/20261224T214046962145Z-build/spectral/F.parquet": "a46afdb12a4151f77abd12fed8e3f71339ab334d49f9104bdf316429ddbd3d96",
+    "features/20261224T214046962145Z-build/spectral/P.parquet": "80047a4e43af089fe32edacf16a22b1a1e8306c5592ba8881080b984e948712b",
+    "runs/20261224T214046962145Z-build/conditions.parquet": "f4b24e6cb1aa8bdc95256391dca2565f3673fd1ef5911dc2c2a543ed74b32733",
+    "splits/telemetry.json": "c103fc7e25dc15aeacdda8be2172ab0524260c52a8d9a5c0740912a4f66c918e"
+  },
+  "leaders": [
+    "A/04",
+    "B/04"
+  ],
+  "minutes": 15,
+  "preprocessing": {
+    "epoch_s": 30,
+    "highpass_hz": 0.3,
+    "loader_channels": [
+      "EEG Fpz-Cz",
+      "EEG Pz-Oz"
+    ],
+    "wake_margin_min": 30
+  },
+  "presentation_seed": 739102,
+  "primary": "mean switched accuracy per subject, then per submission, B minus A",
+  "sibling": "147564b7be560493f14408fe5b69739418d45982",
+  "split": "9fddb9117284d25f84c3ec9beed52f288942df9548753618b75d82b77603b26e",
+  "submissions": {
+    "A/01": "d7523fac9477c44046be5370165c41903fa4da619d9f7c14adb767529887776a",
+    "A/02": "bbb46b630aa08cf65328cb9a34d37e2d1f4ba545395dd331abfe4b089896f6cc",
+    "A/03": "9d57375f3615d18e489d66f09c58adb5958d0203e7836c03b640ece1270c9425",
+    "A/04": "a7a586456e8a4d01942f17934fc79e9be5457b0e7bd040b9908fd9107eca7b1d",
+    "A/05": "cc847e1e94de8db051de32b0ee64fc5c6b5ed27b4d87e17d14ea706babbb7dab",
+    "B/01": "f94e45aa25b892c1bb7d2e1b763d41bec06b4038bb0f5c7af7ceb330e7ca4f05",
+    "B/02": "6b290878f3e2f943a690bab29e10d71871b72fbc87e35296b791c84b01fff72f",
+    "B/03": "8afa365ce3a44d3d13ac5f8d81eda69a45fb450f10a6e476d14fdde3a44e4066",
+    "B/04": "95dc8e8ced19757bd5dde2126baf942faeff27cfa28e07863a7619cd6e640494",
+    "B/05": "3e9fbdbb41c361090b483508a312e8fa2b591aecc6b632bef171b1c599f0371b"
+  },
+  "table": "fa6e5cf7607f6a709df23b2cb453dbb38027b15620b3f76cf7ee3d00acb27a14",
+  "tie_tolerance": 1e-12,
+  "training": "16 discovery subjects, full nights",
+  "weights": {
+    "cbramod": {
+      "pretrained_weights.pth": "0792cb808c14e6b7a2bb2ce1dff379bc47bc54c49a779825bdfeb33bf8157178"
+    },
+    "labram": {
+      "braindecode_labram_base.pt": "14899e74c97ea0a9312640aaff48d248e40f621b0f21573af5818c6a38a21914"
+    }
+  },
+  "window_seed": 20263
+}
