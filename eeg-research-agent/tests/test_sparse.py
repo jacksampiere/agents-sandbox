@@ -118,7 +118,7 @@ def test_prompts():
         " z1 and z2 each hold (n,200) frozen pretrained EEG embeddings computed separately for each lead.",
         "",
     )
-    findings = (batch.ROOT / "docs/FINDINGS.md").read_text()
+    findings = (batch.ROOT / "docs/04-investigation-02.md").read_text()
     assert (
         "\n".join("> " + line if line else ">" for line in investigate.SPARSE_BRIEF.splitlines())
         in findings

@@ -46,7 +46,7 @@ def test_welch_is_monotone_in_amplitude():
 
 
 def test_welch_matches_the_documented_estimator_settings():
-    """Pins window, overlap and detrend against the spec in 01_FEASIBILITY.md.
+    """Pins window, overlap and detrend against the spec in docs/01-phase1.md.
 
     The argmax and monotonicity tests above all still pass with noverlap=0, detrend='linear' or a
     2-second window, so without this the estimator settings are effectively unspecified in code.

@@ -1,6 +1,6 @@
 # Investigation 02 · Identifying the intervention from 15 minutes per night
 
-[Findings](../../docs/FINDINGS.md#investigation-02) · [Arm summary](summary.csv) · [Individual scores](investigations.csv) · [Prompts and settings](config.json)
+[Report](../../docs/04-investigation-02.md) · [Arm summary](summary.csv) · [Individual scores](investigations.csv) · [Prompts and settings](config.json)
 
 Each of the five runs in [A](A/) used conventional inputs. The five in [B](B/) also had access to frozen EEG representations. Compare the two strongest discovery submissions, [A/04](A/04/submission.py) and [B/04](B/04/submission.py).
 

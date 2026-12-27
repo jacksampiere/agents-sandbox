@@ -1,7 +1,7 @@
 """The generator itself: planted geometry, reproducibility and noise structure.
 
 The controls are only meaningful if the generator plants what it claims, so its own properties are
-checked here against the model written in ``docs/01_FEASIBILITY.md``.
+checked here against the model written in ``docs/appendix-geometry.md``.
 """
 
 from __future__ import annotations

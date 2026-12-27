@@ -1,4 +1,4 @@
-"""Paired EEG analysis. See docs/01_FEASIBILITY.md."""
+"""Paired EEG analysis. See docs/01-phase1.md."""
 
 from __future__ import annotations
 
