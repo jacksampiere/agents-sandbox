@@ -242,3 +242,54 @@ The first launch freezes the settings, prompts, seeds, image and source hashes i
 Validation uses 20 draws per subject. Submission uses 100 separately sampled draws per subject. Both arms use the same windows and presentation order. For each completed run, `predictions.jsonl` pairs the submitted margin and credit with the baseline on the same observations. The private evaluator records include draw indices, window starts and empty pairs. In `investigations.csv`, `baseline_switched` is the baseline on the submission schedule and `gain` is submitted minus baseline switched accuracy. Arm summaries describe completed runs and report failures separately. Use the section 9 saved-method command with a run ID such as `investigation-02/A/01` for offline replay.
 
 Fold workers seed Python’s `random` and NumPy’s global generator with 123 before loading submission code. Independently created generators still need explicit seeds. The supervisor accepts one finite number after a successful worker exit. If a fold fails, check the timestamped `runs/worker-*.log` for the arm and up to 4 KiB of stderr. These private files may contain submitted output. Exclude them from published results. A trusted worker setup failure pauses the batch. Invalid submissions receive no automatic retry.
+
+## 14. Final held-out evaluation
+
+Use the original private Investigation 02 runs, discovery export, active Phase 1 store and local Docker image. The sibling environment supplies the Sleep-EDF loader, recordings and frozen encoder adapters. No API key is needed. To check the pipeline on discovery data alone, run from the project directory:
+
+```bash
+HELDOUT_SMOKE=1 PYTHONPATH=src:../eeg-embedding-explorer/src ../eeg-embedding-explorer/.venv/bin/python -B -m pytest -q tests/test_heldout.py
+```
+
+The following command **opens the six reserved subjects** for the [final evaluation](02_RESEARCH_ENVIRONMENT.md#final-held-out-evaluation). Run once with Docker running.
+
+```bash
+PYTHONPATH=src:../eeg-embedding-explorer/src ../eeg-embedding-explorer/.venv/bin/python -B -m experiments.heldout
+```
+
+The evaluator freezes the protocol in private `runs/heldout/` before loading the reserved nights. It checks the regenerated features against all 72 stored night vectors. Only discovery files are mounted in Docker. The presentation generator uses seeds [739102, 20263]. If interrupted, rerun with unchanged inputs and code. A completed manifest blocks another run.
+
+Keep the directory private. Verify completion in `manifest.json` before interpreting `summary.csv` (proportions), `subjects.csv` and `paired.csv` (switched differences and omission ranges). In `views.parquet`, FP means placebo on F and intervention on P. PF reverses those assignments. Empty comparisons and ties receive half credit.
+
+### Archive the aggregate results
+
+The final evaluation is complete. To reproduce the [public archive](../results/heldout/README.md) from the private run without scoring again, run this from the project directory. The reviewed protocol contains relative paths and hashes, with no subject IDs or condition assignments.
+
+```bash
+.venv/bin/python - <<'PY'
+import csv
+import hashlib
+import json
+import shutil
+from pathlib import Path
+
+src = Path("runs/heldout")
+dst = Path("results/heldout")
+manifest = json.loads((src / "manifest.json").read_text())
+for name in ("summary.csv", "protocol.json", "paired.csv"):
+    digest = hashlib.sha256((src / name).read_bytes()).hexdigest()
+    if digest != manifest["artifacts"][name]:
+        raise ValueError(name)
+
+dst.mkdir(parents=True, exist_ok=True)
+for name in ("summary.csv", "protocol.json"):
+    shutil.copyfile(src / name, dst / name)
+with (src / "paired.csv").open() as source, (dst / "paired.csv").open("w", newline="") as out:
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(["comparison", "mean", "omit_min", "omit_max"])
+    for row in csv.DictReader(source):
+        writer.writerow([row[""], row["mean"], row["omit_min"], row["omit_max"]])
+PY
+```
+
+Keep the original paired table, subject scores, individual predictions and manifest in the private run directory.

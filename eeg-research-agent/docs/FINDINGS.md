@@ -2,9 +2,11 @@
 
 # What have we learned?
 
+**Agents improved a simple EEG rule, but access to pretrained representations gave them no clear advantage.** On six new subjects, agents with conventional inputs averaged 77.28% accuracy when the leads switched. Agents who could also use embeddings averaged 76.90%.
+
 **In Phase 1, five simple measurements of EEG power identified the medication night every time when both nights used the same lead.** When we switched leads, accuracy fell from 100% to 56%. A simple correction brought it back to 84%, just one correct prediction behind CBraMod, the best-performing pretrained EEG encoder in this study.
 
-[Investigation 01](#investigation-01) · [Shorter observations](#how-much-eeg-does-the-simple-rule-need) · [Investigation 02 plan](#investigation-02)
+[Investigation 01](#investigation-01) · [Shorter observations](#how-much-eeg-does-the-simple-rule-need) · [Investigation 02](#investigation-02) · [Final evaluation](#final-evaluation)
 
 ## What do FF, PP, FP and PF mean?
 
@@ -122,7 +124,7 @@ We have **16 subjects**, each shown twice with switched leads. To see how much t
 
 CBraMod finished 3.1 percentage points ahead of spectra after correction. The interval for that difference runs from **12.5 points behind to 18.8 points ahead**. Leaving out one subject's scores could erase the lead.
 
-These results give us little reason to expect a reliable winner after correction. We used the same discovery group to develop our expectations and test them. The six reserved subjects remain sealed.
+These results give us little reason to expect a reliable winner after correction. We used the same discovery group to develop our expectations and test them. The six reserved subjects were still sealed at this stage.
 
 <details>
 <summary>Paired differences, uncertainty and sensitivity to individual subjects</summary>
@@ -214,7 +216,7 @@ C/02 also found a spectral rule that [scored 32/32 during exploration](../result
 
 All nine agents used all 16 turns. By turn 11, each had [reported an exploratory score of at least 90%](../results/investigation-01/README.md#when-did-promising-results-appear) across the two switch directions. Full nights left little room to distinguish the arms by final accuracy. Checking how agents tested alternatives and handled errors revealed differences that the scores alone missed.
 
-The same 16 subjects informed method selection and evaluation. Refitting on 15 subjects cannot undo that selection. The six reserved subjects remain sealed.
+The same 16 subjects informed method selection and evaluation. Refitting on 15 subjects cannot undo that selection. The six reserved subjects were still sealed at this stage.
 
 ## How much EEG does the simple rule need?
 
@@ -281,28 +283,24 @@ We used each encoder in just one way. We averaged its features across the availa
 
 **Given an established conventional method and evidence of its limitations, does access to pretrained EEG representations enable autonomous research agents to make further scientific progress?**
 
-We plan to give agents full nights for investigation and fitting, then ask them to identify the intervention night from 15 minutes per night. At that duration the simple rule gets about three comparisons in four right. There is room to improve, and agents can examine variation across up to 30 sleep epochs per observation. Five minutes would give them at most ten.
+**Both arms improved on the supplied rule. The strongest agent in each arm independently found almost the same way to do it.** The conventional arm averaged 77.47% switched accuracy. With access to pretrained representations, agents averaged 77.58%. All ten submitted spectral methods.
 
-### What will we tell the agents?
+### What did the agents know?
 
-Investigation 01 showed that agents could discover sigma minus theta independently. Giving both arms the rule and its full-night and 15-minute switched accuracy lets them spend their limited time testing whether they can improve on it. It also lets the second investigation build directly on a result from the first.
+Investigation 01 showed that agents could discover sigma minus theta independently. We gave both arms the rule and its full-night and 15-minute switched accuracy so they could spend their time testing alternatives. We chose 15 minutes because the rule still identified about three nights in four correctly, with up to 30 sleep epochs available to investigate.
 
-We will withhold the other methods’ results, matched-lead performance, the effects of correction, other durations, time and sleep-stage findings, and previous agent strategies. The dataset, intervention and encoder names will remain concealed.
+We withheld the other methods’ results, matched-lead performance, the effects of correction, other durations, time and sleep-stage findings, and previous agent strategies. The dataset, intervention and encoder names remained concealed.
 
-A successful prior result may anchor agents to small spectral refinements or discourage them from exploring the embeddings. We will explicitly allow agents to discard the rule and ask for evidence supporting their choice. They may also keep it. Requiring an improvement could reward a chance gain on these 16 subjects.
+The prompt allowed agents to keep, modify or abandon the rule. Supplying a successful method could still anchor both arms to spectral refinements. We chose five runs per arm with the same disclosure over splitting those runs between two prompts. We cannot tell how disclosure affected exploration.
 
-Running with and without the prior findings would let us measure the effect of disclosure, but would halve the independent runs per comparison at a fixed budget. We chose to repeat the comparison with the baseline disclosed. We can assess what representation access adds under that condition. We cannot estimate the effect of disclosure itself.
+### What differed between arms?
 
-### What will differ between investigations?
+All ten runs used Claude Sonnet 4.6 in fresh workspaces with the same full-night discovery recordings, sleep stages, spectra, five bands and Python tools. **Arm B** also received two sets of frozen EEG embeddings, each with 200 numbers per epoch from one lead. Agents knew neither encoder’s training procedure. Using the embeddings was optional.
 
-Both arms will have the same research prompt, full-night discovery recordings, sleep stages, spectra, five bands and Python tools. We will keep the model, budget and observation schedule the same across arms. Each run will start with a fresh context and workspace.
-
-**Arm A** will use these conventional inputs alone. **Arm B** will also receive two sets of frozen EEG embeddings. Agents will know that each contains 200 numbers per epoch computed separately for each lead. They will receive no information about how the encoders were trained. Use of these features will be optional.
-
-None of the three agents offered geometry helpers in Investigation 01 used them. Agents can calculate the same quantities in Python. Omitting that third arm lets us devote more runs to the comparison between conventional access alone (A) and conventional access plus representations (B).
+We omitted the geometry helpers. None of the three agents offered them in Investigation 01 used them, and agents could still calculate the same quantities in Python.
 
 <details>
-<summary>Investigation 02 · Proposed research prompt</summary>
+<summary>Investigation 02 · Research prompt</summary>
 
 > You have paired overnight EEG recordings from two experimental conditions. Each subject contributed one control night and one intervention night. Both leads were measured simultaneously on each night.
 >
@@ -322,7 +320,117 @@ None of the three agents offered geometry helpers in Investigation 01 used them.
 
 </details>
 
-We will assess predictive accuracy separately from the evidence supporting each submission. The six reserved subjects remain sealed until the final evaluation procedure is frozen.
+### How much did the agents improve?
+
+All ten runs completed on the first attempt. Each used 32 turns and one validation. The evaluator fit each submission on 15 subjects’ full nights and scored the excluded subject on 15-minute windows. Validation used 20 pairs of windows per subject. We scored the submitted procedures on a separate schedule of 100 pairs per subject, shared across all ten runs.
+
+We scored sigma minus theta again on those exact windows. It reached **75.97%**, a little above the 75.2% we disclosed from the earlier sample. All gains below use the new score. We averaged the two switch directions and the 100 draws within each subject before averaging the 16 subjects equally. In 29 of 1,600 pairs, at least one window was empty and every method received half credit.
+
+| Access | Mean switched | Gain over baseline | Range across five runs | Mean matched |
+|---|---:|---:|---:|---:|
+| A · Conventional | 77.47% | +1.50 pp | 76.13–80.56% | 79.68% |
+| B · A plus embeddings | 77.58% | +1.61 pp | 76.13–80.78% | 79.89% |
+
+Every submission finished above the baseline, but three gained only 0.16 percentage points. Just one run in each arm exceeded 80%.
+
+<details>
+<summary>All ten submitted methods and their switched scores</summary>
+
+The first eight methods below use sigma minus theta. The last two use all five bands. Gains are percentage points, calculated before rounding.
+
+| Run | What the submission changed | Switched | Gain |
+|---|---|---:|---:|
+| [A/01](../results/investigation-02/A/01/submission.py) | Prefer N2, center each lead separately for N2 and all sleep | 78.31% | +2.34 |
+| [A/02](../results/investigation-02/A/02/submission.py) | Standardize the score within each lead | 76.13% | +0.16 |
+| [A/03](../results/investigation-02/A/03/submission.py) | Prefer N2, fall back to N2 and N3, then all sleep | 76.22% | +0.25 |
+| [A/05](../results/investigation-02/A/05/submission.py) | Subtract each lead’s mean score | 76.13% | +0.16 |
+| [B/01](../results/investigation-02/B/01/submission.py) | Prefer N2, estimate the lead offset from all sleep | 77.22% | +1.25 |
+| [B/02](../results/investigation-02/B/02/submission.py) | Blend in all sleep when N2 is scarce, center by lead using N2 | 77.00% | +1.03 |
+| [B/03](../results/investigation-02/B/03/submission.py) | Prefer epochs at or above the window’s median sigma power | 76.13% | +0.16 |
+| [B/05](../results/investigation-02/B/05/submission.py) | Give N2 and N3 eight times the weight of other stages, center by lead | 76.75% | +0.78 |
+| [A/04](../results/investigation-02/A/04/submission.py) | Five-band score with lead correction | 80.56% | +4.59 |
+| [B/04](../results/investigation-02/B/04/submission.py) | Five-band score with lead correction | 80.78% | +4.81 |
+
+</details>
+
+### What did the two strongest agents discover?
+
+A/04 and B/04 both kept sigma minus theta, **subtracted alpha** and added small, equal contributions from delta and beta. They averaged over all available sleep epochs. For each band the input was mean log power.
+
+$$
+\text{score} = \text{sigma} - \text{theta} - \text{alpha}
++ w(\text{delta} + \text{beta})
+$$
+
+A/04 chose $w = 0.20$ and B/04 chose $w = 0.25$. Both estimated the average difference between leads on the training subjects and removed it before comparing nights. Their decisions differed on just **37 of 3,142 switched comparisons with sleep in both windows**.
+
+The agents arrived there through different checks. A/04 searched combinations of band weights and then repeated the choice of weights within training folds. B/04 noticed that subtracting alpha reversed which lead tended to score higher. In its own simulations, subtracting alpha hurt switched accuracy before lead correction and helped after correction. The final evaluation tested the combined procedures, so we cannot assign the gain to any one change.
+
+### Where did the gains come from?
+
+| Method | Medication on F | Medication on P | Matched | Switched |
+|---|---:|---:|---:|---:|
+| Sigma − theta | 80.3% | 71.7% | 78.1% | 76.0% |
+| [A/04](../results/investigation-02/A/04/predictions.jsonl) | 80.3% | 80.8% | 83.5% | 80.6% |
+| [B/04](../results/investigation-02/B/04/predictions.jsonl) | 80.7% | 80.9% | 83.6% | 80.8% |
+
+Almost all the switched improvement came when the medication night used P. Both methods also gained more than five points with matching leads, where the offset cancels. The new band weights helped distinguish the nights even when the measurement configuration stayed fixed.
+
+A/04 improved switched accuracy for 12 subjects, tied for one and lost ground for three. B/04 improved for 13 and lost ground for three. **Both lost 11.5 points on the same subject.** The average gain concealed a substantial individual failure.
+
+### Did access to representations help?
+
+All five B agents examined the embeddings beyond checking their shape. B/03 fit a linear predictor to one encoder’s full-night averages. B/05 selected coordinates from the other encoder using training subjects. Both found their embedding rules less accurate than the spectral alternative in their own window simulations. None of the five used embeddings in the submitted predictor.
+
+Some conclusions went further than the evidence. B/04 tested a prediction direction using the first encoder but dismissed the second partly because its numbers were small. Rescaling a feature can make its values arbitrarily small without changing what it tells us. That check gave little reason to rule out useful information in the second encoder.
+
+**We saw no clear predictive advantage from representation access.** B led A by 0.11 percentage points. Averaging the five submissions in each arm within each subject and resampling subjects together 2,000 times gave a 95% interval from 0.46 points behind to 0.58 points ahead (seed 41). This describes variation across subjects for these ten fixed submissions. It does not capture how much a fresh set of agent runs might differ.
+
+The agents chose their methods after exploring all 16 discovery subjects. A fresh window schedule still samples the same nights. The two strongest runs give us a promising conventional rule to evaluate, but their discovery scores cannot tell us how well it will transfer to new subjects. The six reserved subjects were still sealed at this stage.
+
+<details>
+<summary>Check the evidence</summary>
+
+The [archive](../results/investigation-02/README.md) includes the [frozen prompts and settings](../results/investigation-02/config.json), [individual scores](../results/investigation-02/investigations.csv) and [arm summary](../results/investigation-02/summary.csv). See the [replay instructions](REPRODUCIBILITY.md#13-investigation-02) for local verification.
+
+The traces show [A/04 choosing weights](../results/investigation-02/A/04/trace.jsonl#L111-L120) and [B/04 testing lead correction](../results/investigation-02/B/04/trace.jsonl#L103-L108). Compare the embedding predictors tested by [B/03](../results/investigation-02/B/03/trace.jsonl#L103-L104) and [B/05](../results/investigation-02/B/05/trace.jsonl#L79-L84) with B/04’s checks of the [first](../results/investigation-02/B/04/trace.jsonl#L83-L84) and [second](../results/investigation-02/B/04/trace.jsonl#L99-L103) encoders.
+
+</details>
+
+## Final evaluation
+
+**Would the improvements survive on new subjects?** We froze all ten submissions and identified A/04 and B/04 as the discovery leaders before opening the six reserved subjects. We fit each procedure on all 16 discovery subjects’ full nights. Sigma minus theta needed no fit.
+
+We gave every method the same 100 pairs of 15-minute windows per subject, each with two matched and two switched lead assignments. All 600 pairs contained sleep in both windows. We averaged over draws and switch directions within each subject, then gave each subject equal weight. For the arm comparison we averaged the five submissions in each arm.
+
+| Method | Medication on F | Medication on P | Matched | Switched | Switched gain over sigma − theta |
+|---|---:|---:|---:|---:|---:|
+| Sigma − theta | 83.67% | 67.83% | 78.58% | 75.75% | — |
+| A · Conventional | 82.00% | 72.57% | 79.78% | 77.28% | +1.53 pp |
+| B · A plus embeddings | 82.43% | 71.37% | 79.12% | 76.90% | +1.15 pp |
+| A/04 | 87.67% | 69.33% | 79.75% | 78.50% | +2.75 pp |
+| B/04 | 87.00% | 69.67% | 79.83% | 78.33% | +2.58 pp |
+| Phase 1 · Five bands | 71.67% | 68.50% | 72.75% | 70.08% | −5.67 pp |
+| Phase 1 · CBraMod | 63.33% | 76.50% | 72.50% | 69.92% | −5.83 pp |
+| Phase 1 · LaBraM | 43.00% | 71.00% | 55.00% | 57.00% | −18.75 pp |
+
+The first two columns separate the switched assignments. The three Phase 1 classifiers used their original lead correction.
+
+### Did representation access help?
+
+**B finished 0.38 percentage points behind A** on the primary comparison. B had led by 0.11 points on discovery. The six subject differences (B minus A) were −0.4, +0.3, −0.8, −1.5, +1.0 and −0.9 points. Leaving out one subject at a time put the mean between −0.66 and −0.16 points.
+
+The small difference changed direction between discovery and the final evaluation. We see little evidence that giving these agents embeddings improved their predictions. All ten ultimately submitted spectral rules. The arm comparison tells us what agents did with access to embeddings. The Phase 1 scores tell us how one fixed classifier performed with each encoder. Neither establishes how well other uses of these representations might work.
+
+### What transferred?
+
+Both discovery leaders improved on sigma minus theta, though their gains fell from nearly five points to less than three. They disagreed on just 20 of 1,200 switched comparisons. Both improved on the same four subjects and lost 8.5 to 10 points on the other two. Leaving out any one subject kept the average gain positive for both methods.
+
+The pattern across leads changed. On discovery, nearly all the gain came when the medication night used P. On new subjects, both rules gained more when it used F. The average penalty for switching leads fell from 2.83 points for sigma minus theta to 1.25 for A/04 and 1.50 for B/04. Yet both rules still scored about 18 points higher with medication on F than on P. A small average penalty can hide a strong dependence on which night used which lead.
+
+The agents found a useful refinement to a simple rule. The average gain carried over to new subjects, but the lead assignment that benefited most changed. Repeated windows let us measure performance across each pair of nights, but we still have only **six independent subjects** and five investigations per arm.
+
+[Evaluation protocol](02_RESEARCH_ENVIRONMENT.md#final-held-out-evaluation) · [Frozen submissions](../results/investigation-02/README.md) · [Aggregate scores](../results/heldout/summary.csv) · [Paired differences](../results/heldout/paired.csv) · [Archive and provenance](../results/heldout/README.md)
 
 ## Supporting measurements
 
