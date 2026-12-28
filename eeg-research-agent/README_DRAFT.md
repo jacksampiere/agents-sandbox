@@ -121,20 +121,47 @@ Full-night performance left little room to distinguish competing investigative a
 
 Full duration tables and paired uncertainty intervals are in [docs/03-observation-duration.md](docs/03-observation-duration.md). Because each fixed encoder was tested here only through a single unweighted linear classifier, the degradation left open whether autonomous agents could extract stronger short-window signals from the full spectral or embedding spaces. Fifteen-minute windows (~75% switched accuracy) were chosen for Investigation 02: hard enough to give agents clear headroom for improvement while retaining enough sleep epochs per window for reliable spectral and embedding estimates.
 
-### 2. Performance under shorter observations
+### 3. Autonomous refinement at 15 minutes
 
-**Question:** How much recording time does `sigma minus theta` need, and does restricting test observations create a harder regime where pretrained representations or richer methods can improve on it?
-**Takeaway:** Shortening test recordings from full nights to 5–15 minutes dropped `sigma minus theta` from 100% to roughly 74–75% accuracy—driven mainly by finite-sample noise in short sleep segments rather than lead mismatch—creating a nontrivial 15-minute benchmark for the next agent investigation.
+**Question:** Given a harder 15-minute prediction task and the prior `sigma minus theta` finding, can autonomous research agents develop stronger methods—and does access to pretrained EEG embeddings help?
 
-To find a harder regime where competing agent-developed methods could be meaningfully separated, the next experiment tested how much recording time `sigma minus theta` and the fixed baselines actually need. The [duration study](docs/03-observation-duration.md) kept training nights intact and restricted only test-time observations to nested windows of 60, 30, 15, and 5 minutes per night, sampled at corresponding relative times across each subject's two nights (100 draws per subject).
+**Result:** Access to pretrained representations conferred no predictive benefit on discovery (Arm B − Arm A = +0.11 pp), with all 10 submissions relying solely on spectral features; nonetheless, both arms improved modestly over `sigma minus theta`, and the top run in each arm independently converged on the same lead-corrected five-band score.
 
-![Discovery accuracy as test observations shorten from full nights to five-minute windows](results/observation-duration/accuracy.png)
+With 15-minute windows providing clear room for improvement, [Investigation 02](docs/04-investigation-02.md) ran five autonomous agent investigations in Arm A (conventional features) and five in Arm B (Arm A plus `z1`/`z2` embeddings), each with 32 turns. Arm C was dropped because no run in [Investigation 01](docs/02-investigation-01.md) had imported its geometry helpers. Both arms received the `sigma minus theta` rule and its full-night and 15-minute accuracies as prior findings and were asked to improve on it—mirroring iterative scientific research, where one study's result informs the next.
 
-- **Sharp accuracy drop under short windows:** Switched accuracy for `sigma minus theta` fell from 100.0% on full nights to 85.0% at 60 minutes, 78.6% at 30 minutes, 75.2% at 15 minutes, and 73.8% at 5 minutes.
-- **Sampling noise dominated lead shift:** At 5 minutes, `sigma minus theta` scored 75.4% even with matched leads (vs. 73.8% switched), and adding a learned lead correction changed its switched accuracy by less than 1 percentage point at every duration.
-- **Fixed baselines stayed behind:** `sigma minus theta` outperformed all three lead-corrected Phase 1 classifiers (five-band spectral, CBraMod, and LaBraM) at every window duration.
+- **Modest, arm-equivalent gains on discovery:** On the shared 100-draw discovery evaluation schedule (baseline `sigma minus theta` = 75.97%), Arm A averaged **77.47%** (+1.50 pp) and Arm B averaged **77.58%** (+1.61 pp)—a negligible difference of **B − A = +0.11 pp** (95% CI: −0.46 to +0.58 pp).
+- **No embeddings in submitted methods:** All 10 runs ultimately submitted spectral rules, even though every Arm B agent inspected both `z1` and `z2` during exploration.
+- **Convergent five-band formula:** The discovery leader in each arm—**A/04** (80.56%, $w = 0.20$) and **B/04** (80.78%, $w = 0.25$)—independently arrived at the same lead-corrected five-band score (where each band denotes mean log power over sleep epochs), agreeing on 3,163 of 3,200 discovery switched comparisons:
 
-Full duration tables and paired uncertainty intervals are in [docs/03-observation-duration.md](docs/03-observation-duration.md). Because each fixed encoder was tested here only through a single unweighted linear classifier, the degradation left open whether autonomous agents could extract stronger short-window signals from the full spectral or embedding spaces. Fifteen-minute windows (~75% switched accuracy) were chosen for Investigation 02: hard enough to give agents clear headroom for improvement while retaining enough sleep epochs per window for reliable spectral and embedding estimates.
+$$
+s = \sigma - \theta - \alpha + w(\delta + \beta)
+$$
+
+How A/04 and B/04 reached this shared formula through different experimental strategies is examined in [Agent behavior and investigation traces](#agent-behavior-and-investigation-traces). Full summaries of all 10 submitted methods appear in [docs/04-investigation-02.md](docs/04-investigation-02.md). Because every agent could inspect all 16 discovery subjects during exploration, testing whether these gains reflected genuine generalization rather than adaptive overfitting required opening the six reserved subjects.
+
+### 4. Generalization to unseen subjects
+
+**Question:** Do the discovery gains from autonomous 15-minute refinement transfer to unseen subjects, and does access to pretrained representations confer any generalization advantage?
+
+**Result:** Agent-developed refinements generalized to the six reserved subjects (+1.15 to +1.53 pp across arms; +2.58 to +3.08 pp for the strongest methods), while access to pretrained representations provided no held-out advantage (Arm B − Arm A = −0.38 pp).
+
+To separate genuine generalization from adaptive overfitting on the 16 discovery subjects, the [final held-out evaluation](docs/05-heldout-evaluation.md) opened the six reserved subjects once under a frozen protocol containing all 10 Investigation 02 submissions and four fixed baselines. Each method was fit once on all 16 discovery subjects and scored on 100 stratified 15-minute window pairs per reserved subject across both switch directions (1,200 switched comparisons total). Only six subjects contributed independent evidence; repeated windows measured within-recording variation.
+
+| Method | Held-out switched accuracy | Gain vs. `sigma minus theta` |
+|---|---:|---:|
+| `sigma minus theta` (no lead correction) | 75.75% | — |
+| **Arm A · Conventional (mean of 5)** | **77.28%** | +1.53 pp |
+| **Arm B · Embeddings (mean of 5)** | **76.90%** | +1.15 pp |
+| A/04 · Pre-specified discovery leader | 78.50% | +2.75 pp |
+| B/04 · Pre-specified discovery leader | 78.33% | +2.58 pp |
+| A/01 · Highest held-out submission | 78.83% | +3.08 pp |
+
+- **No advantage from embedding access:** Mean switched accuracy for Arm B finished 0.38 pp behind Arm A (omit-1 subject range: −0.66 to −0.16 pp). The negligible +0.11 pp discovery difference reversed sign on unseen subjects.
+- **Refinements generalized with attenuation:** Eight of ten submissions beat `sigma minus theta` (only the two variants without lead correction, A/03 and B/03, did not). A/04 (+2.75 pp) and B/04 (+2.58 pp) both retained positive gains under every leave-one-subject-out check, though attenuated from their +4.6–4.8 pp discovery gains; they agreed on 1,180 of 1,200 held-out switched comparisons, improving on the same four subjects and dropping 8.5–10 pp on the other two. **A/01** (preferring N2 sleep epochs when available, with separate N2 and all-sleep lead centering) scored highest overall at **78.83%** (+3.08 pp; matched 83.00%).
+- **Fixed Phase 1 baselines trailed substantially:** Lead-corrected five-band spectral (70.08%), CBraMod (69.92%), and LaBraM (57.00%) all finished well behind both `sigma minus theta` and every agent arm.
+- **Small average switching penalties masked directional bias:** Even after lead correction, A/04 and B/04 scored roughly 18 percentage points higher when temazepam was observed on Fpz-Cz than on Pz-Oz (87.7% vs. 69.3% for A/04; 87.0% vs. 69.7% for B/04).
+
+Full per-submission scores, paired sensitivity checks, and protocol details appear in [docs/05-heldout-evaluation.md](docs/05-heldout-evaluation.md).
 
 ---
 
