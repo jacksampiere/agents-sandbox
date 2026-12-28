@@ -10,14 +10,15 @@ Electroencephalography (EEG), which measures electrical activity in the brain us
 
 Using paired overnight EEG recordings from [Sleep-EDF Expanded](https://physionet.org/content/sleep-edfx/1.0.0/) (Kemp et al., 2000), this study evaluates whether autonomous agents can identify a physiological signature associated with the administration of temazepam, a sleep medication, when electrode configurations differ between observations. Because multiple electrode configurations recorded each night simultaneously, the influence of measurement changes can be investigated while holding the observed physiological episode fixed.
 
-Three questions organize the study.
+Three questions organize the study:
+
 1. **Scientific discovery.** Can autonomous research agents develop interpretable, generalizable methods for identifying intervention-associated physiological changes under varying measurement conditions?
 2. **Representation utility.** Does providing agents with access to pretrained EEG representations improve the quality of their scientific investigations or the predictive performance of the methods they develop?
 3. **Scientific reliability.** How consistently do agents reconcile experimental evidence, executable implementations and reported conclusions? What does their behavior reveal about the design of environments for autonomous scientific investigation?
 
 ## Executive summary
 
-Across two investigations comprising 19 autonomous research runs, agents developed and refined methods for identifying medication-associated changes in EEG under varying measurement conditions. The medication's identity was withheld throughout. All agents had access to conventional signal-processing measurements, with a subset additionally receiving learned representations from two pretrained EEG foundation models, LaBraM and CBraMod.
+Across two investigations comprising 19 autonomous research runs, agents developed and refined methods for identifying medication-associated changes in EEG under varying measurement conditions. The medication's identity was withheld throughout. All agents had access to conventional signal-processing measurements, with a subset additionally receiving learned representations from two pretrained EEG foundation models.
 
 - **Agents independently discovered an interpretable physiological signature.** Six of nine agents in the first investigation converged on variants of a method comparing the relative strength of two frequency ranges of brain activity, known as sigma and theta. Seven achieved perfect full-night classification on the discovery cohort, motivating a more challenging investigation under limited physiological observations.
 - **Subsequent refinements generalized to unseen subjects.** Restricting observations to 15 minutes per night reduced the original method's accuracy from 100% to approximately 75%. Given this prior finding, two agents followed different experimental paths toward nearly identical mathematical solutions incorporating three additional frequency bands. Both improved accuracy by 2.6–2.8 percentage points over the original method on six previously unseen subjects.
@@ -45,13 +46,13 @@ The task is pairwise classification: given two unlabeled recordings from the sam
 
 Sixteen subjects formed the **discovery cohort**; the remaining **six subjects** stayed outside the research environment until the final held-out evaluation. Each autonomous run started a fresh Claude Sonnet 4.6 session with access to the 16 discovery subjects and a fixed turn budget.
 
-To prevent agents from relying on prior pharmacological knowledge (such as known benzodiazepine effects on sleep EEG), the dataset, medication, and encoder names, original subject identifiers, and night order were withheld. Discovery labels were masked as `control` and `intervention`. Electrode names, sampling details, and sleep-stage annotations remained visible.
+To prevent agents from relying on prior pharmacological knowledge (such as known benzodiazepine effects on sleep EEG), the dataset, medication, encoder names, original subject identifiers, and night order were withheld. Discovery labels were masked as `control` and `intervention`. Electrode names, sampling details, and sleep-stage annotations remained visible.
 
 | Arm | Available data and tools |
 |---|---|
 | **A · Conventional** | Raw 30-second EEG epochs, sleep stages, epoch timing, Welch power spectra, five standard log band powers (delta, theta, alpha, sigma, beta), and Python |
 | **B · Embeddings** | Arm A plus two frozen 200-dimensional embeddings per 30-second epoch from [LaBraM](https://arxiv.org/abs/2405.18765) (Jiang et al., 2024; `z1`) and [CBraMod](https://arxiv.org/abs/2412.07236) (Wang et al., 2025; `z2`), extracted independently per lead and provided without encoder names or pretraining descriptions |
-| **C · Geometry helpers** | Arm B plus importable Python helpers for paired contrasts, cosine similarity, and vector decomposition during exploration ([Investigation 01](docs/02-investigation-01.md) only) |
+| **C · Geometry helpers** | Arm B plus importable Python helpers for latent space analysis (paired contrasts, cosine similarity, and vector decomposition) during exploration ([Investigation 01](docs/02-investigation-01.md) only) |
 
 Arms differed only in what evidence was available; agents were free to use or ignore any feature in their submitted methods.
 
@@ -77,7 +78,7 @@ flowchart TD
     P --> E["Independent scoring"]
 ```
 
-*Agent exploration and evaluation workflow. Top: during discovery, each agent iterated in a restricted workspace with access to 16 labeled subjects before submitting a standalone `fit` / `predict` implementation. Bottom: for final evaluation, submitted methods were frozen, fit on the full discovery cohort, and scored one blinded pair at a time on the six reserved subjects in isolated processes.*
+*Agent exploration and evaluation workflow. During discovery, each agent iterated in a restricted workspace with access to 16 labeled subjects before submitting a standalone `fit` / `predict` implementation. For final evaluation, submitted methods were frozen, fit on the full discovery cohort, and scored one blinded pair at a time on the six reserved subjects in isolated processes.*
 
 ## Progression of experiments
 
@@ -99,7 +100,7 @@ Full baseline methodology, uncertainty estimates, and a geometric analysis showi
 
 In [Investigation 01](docs/02-investigation-01.md), nine autonomous agent investigations (three runs per arm across Arms A, B, and C, each given 16 turns) explored the discovery cohort to develop their own full-night classification procedures:
 
-- **Near-ceiling accuracy:** Seven of nine agent runs achieved 32/32 on switched discovery comparisons (one scored 30/32; one scored 0/32 due to a reversed decision rule discussed below).
+- **Near-ceiling accuracy:** Seven of nine agent runs achieved 32/32 on switched discovery comparisons (one scored 30/32; one scored 0/32 due to a reversed decision rule, [discussed below](#evidence-reconciliation-and-validation-timing)).
 - **Independent convergence on `sigma minus theta`:** Six of nine runs converged on variants of subtracting mean log power at 4–8 Hz (theta) from 12–16 Hz (sigma) and choosing the night with the higher value.
 - **No reliance on embeddings or geometry helpers:** Every submitted method used conventional spectral features only; no Arm B or Arm C run included `z1`, `z2`, or the geometry helpers in its final procedure.
 
@@ -127,7 +128,7 @@ Full duration tables and paired uncertainty intervals are in [docs/03-observatio
 
 **Result:** Access to pretrained representations conferred no predictive benefit on discovery (Arm B − Arm A = +0.11 pp), with all 10 submissions relying solely on spectral features; nonetheless, both arms improved modestly over `sigma minus theta`, and the top run in each arm independently converged on the same lead-corrected five-band score.
 
-With 15-minute windows providing clear room for improvement, [Investigation 02](docs/04-investigation-02.md) ran five autonomous agent investigations in Arm A (conventional features) and five in Arm B (Arm A plus `z1`/`z2` embeddings), each with 32 turns. Arm C was dropped because no run in [Investigation 01](docs/02-investigation-01.md) had imported its geometry helpers. Both arms received the `sigma minus theta` rule and its full-night and 15-minute accuracies as prior findings and were asked to improve on it—mirroring iterative scientific research, where one study's result informs the next.
+With 15-minute windows providing clear room for improvement, [Investigation 02](docs/04-investigation-02.md) ran five autonomous agent investigations in Arm A (conventional features) and five in Arm B (Arm A plus `z1`/`z2` embeddings), each with 32 turns. Arm C was dropped because no run in [Investigation 01](docs/02-investigation-01.md) imported its geometry helpers. Both arms received the `sigma minus theta` rule and its full-night and 15-minute accuracies as prior findings and were asked to improve on it—mirroring iterative scientific research, where one study's result informs the next.
 
 - **Modest, arm-equivalent gains on discovery:** On the shared 100-draw discovery evaluation schedule (baseline `sigma minus theta` = 75.97%), Arm A averaged **77.47%** (+1.50 pp) and Arm B averaged **77.58%** (+1.61 pp)—a negligible difference of **B − A = +0.11 pp** (95% CI: −0.46 to +0.58 pp).
 - **No embeddings in submitted methods:** All 10 runs ultimately submitted spectral rules, even though every Arm B agent inspected both `z1` and `z2` during exploration.
@@ -137,7 +138,7 @@ $$
 s = \sigma - \theta - \alpha + w(\delta + \beta)
 $$
 
-How A/04 and B/04 reached this shared formula through different experimental strategies is examined in [Agent behavior and investigation traces](#agent-behavior-and-investigation-traces). Full summaries of all 10 submitted methods appear in [docs/04-investigation-02.md](docs/04-investigation-02.md). Because every agent could inspect all 16 discovery subjects during exploration, testing whether these gains reflected genuine generalization rather than adaptive overfitting required opening the six reserved subjects.
+How A/04 and B/04 reached this shared formula through different experimental strategies is examined in [Agent behavior and investigation traces](#agent-behavior-and-investigation-traces). Full summaries of all 10 submitted methods are shown in [docs/04-investigation-02.md](docs/04-investigation-02.md). Because every agent could inspect all 16 discovery subjects during exploration, testing whether these gains reflected genuine generalization rather than adaptive overfitting required opening the six reserved subjects.
 
 ### 4. Generalization to unseen subjects
 
@@ -161,7 +162,7 @@ To separate genuine generalization from adaptive overfitting on the 16 discovery
 - **Fixed Phase 1 baselines trailed substantially:** Lead-corrected five-band spectral (70.08%), CBraMod (69.92%), and LaBraM (57.00%) all finished well behind both `sigma minus theta` and every agent arm.
 - **Small average switching penalties masked directional bias:** Even after lead correction, A/04 and B/04 scored roughly 18 percentage points higher when temazepam was observed on Fpz-Cz than on Pz-Oz (87.7% vs. 69.3% for A/04; 87.0% vs. 69.7% for B/04).
 
-Full per-submission scores, paired sensitivity checks, and protocol details appear in [docs/05-heldout-evaluation.md](docs/05-heldout-evaluation.md).
+Full per-submission scores, paired sensitivity checks, and protocol details are shown in [docs/05-heldout-evaluation.md](docs/05-heldout-evaluation.md).
 
 ## Agent behavior and investigation traces
 
@@ -169,7 +170,7 @@ Because every run archived its full tool-call trace, submitted code, and written
 
 ### Convergent discovery via distinct experimental strategies
 
-In Investigation 02, the top run in Arm A (**A/04**) and the top run in Arm B (**B/04**) arrived at nearly identical mathematical solutions—$s = \sigma - \theta - \alpha + w(\delta + \beta)$ with lead correction ($w = 0.20$ vs. $w = 0.25$)—and agreed on 1,180 of 1,200 held-out switched comparisons (98.3%). Both spent their opening turns replicating the 15-minute switched-lead setup, quantifying lead bias, and testing initial hypotheses (sleep-stage restriction and spectral peak prominence in A/04; stage weighting and embedding screening in B/04) before diverging in how they discovered the five-band formula:
+In Investigation 02, the top run in Arm A (**A/04**) and the top run in Arm B (**B/04**) arrived at nearly identical mathematical solutions, $s = \sigma - \theta - \alpha + w(\delta + \beta)$ with lead correction ($w = 0.20$ vs. $w = 0.25$), and agreed on 1,180 of 1,200 held-out switched comparisons (98.3%). Both spent their opening turns replicating the 15-minute switched-lead setup, quantifying lead bias, and testing initial hypotheses (sleep-stage restriction and spectral peak prominence in A/04; stage weighting and embedding screening in B/04) before diverging in how they discovered the five-band formula:
 
 - **[A/04](results/investigation-02/A/04/trace.jsonl) (systematic weight search and fold stability):** After dead ends with N2-only scoring and sigma peak prominence (turns 1–18), A/04 pivoted to searching linear combinations of all five bands (turns 19–25), added small positive weights on delta and beta (turns 26–28), and verified that choosing weights strictly inside training folds preserved the gain (turns 29–30).
 - **[B/04](results/investigation-02/B/04/trace.jsonl) (mechanistic diagnosis of lead-bias reversal):** After checking stage weighting and screening `z1` and `z2` (turns 1–14), B/04 tested alpha and delta additions (turns 15–22) and noticed a subtle interaction: subtracting alpha *reversed* the direction of lead bias, hurting raw switched accuracy while substantially improving accuracy once lead correction was applied (turns 26–28). Only after verifying that interaction did it test adding beta under lead correction (turns 29–30).

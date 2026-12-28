@@ -26,7 +26,7 @@ Descriptive geometry fits standardization, $D$, and $M$ on all 16 discovery subj
 | CBraMod | 0.63 | 0.85 |
 | LaBraM | 0.52 | 0.98 |
 
-All three representations showed high consistency in the lead-shift direction ($0.85$–$0.98$). Spectral features showed the strongest cross-subject agreement in the temazepam direction ($0.81$), followed by CBraMod ($0.63$) and LaBraM ($0.52$).
+All three representations showed high consistency in the lead-shift direction (0.85–0.98). Spectral features showed the strongest cross-subject agreement in the temazepam direction (0.81), followed by CBraMod (0.63) and LaBraM (0.52).
 
 ## Lead-shift projection and raw classification bias
 
