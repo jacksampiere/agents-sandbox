@@ -58,8 +58,8 @@ Oriented as temazepam minus placebo, the two lead-corrected switched scores are 
 
 | Quantity | Expression | LaBraM | CBraMod | Spectral |
 |---|---|---:|---:|---:|
-| **Relative residual interference** | $\operatorname{mean}_i \lvert r_i\rvert / \operatorname{mean}_i \lvert s_i\rvert$ | **1.52×** | **0.51×** | **0.71×** |
-| Subjects with $\lvert r_i\rvert > \lvert s_i\rvert$ (in-sample) | $\#\{i : \lvert r_i\rvert > \lvert s_i\rvert\}$ | 12/16 | 2/16 | 4/16 |
+| **Relative residual interference** | $\mathrm{mean}_i \lvert r_i\rvert / \mathrm{mean}_i \lvert s_i\rvert$ | **1.52×** | **0.51×** | **0.71×** |
+| Subjects with $\lvert r_i\rvert > \lvert s_i\rvert$ (in-sample) | $\lvert\{i : \lvert r_i\rvert > \lvert s_i\rvert\}\rvert$ | 12/16 | 2/16 | 4/16 |
 
 Two caveats apply when comparing this table to out-of-fold accuracy:
 
@@ -68,7 +68,7 @@ Two caveats apply when comparing this table to out-of-fold accuracy:
 
 ## Sensitivity and between-night variation
 
-To test whether the geometric ranking depended on standardization or individual subjects, the shifts were recomputed leaving each subject out in turn and without coordinate standardization. The table also reports the average residual lead-shift length relative to the temazepam shift, $\operatorname{mean}_i \lVert d_i - D\rVert / \lVert M\rVert$, and compares the across-subject spread of the between-night change in lead difference $h_i$ to that of $d_i$, where $\operatorname{spread}(v) = \sqrt{\sum_k \operatorname{Var}_i(v_{i,k})}$.
+To test whether the geometric ranking depended on standardization or individual subjects, the shifts were recomputed leaving each subject out in turn and without coordinate standardization. The table also reports the average residual lead-shift length relative to the temazepam shift, $\mathrm{mean}_i \lVert d_i - D\rVert / \lVert M\rVert$, and compares the across-subject spread of the between-night change in lead difference $h_i$ to that of $d_i$, where $\mathrm{spread}(v) = \sqrt{\sum_k \mathrm{Var}_i(v_{i,k})}$.
 
 | Diagnostic | LaBraM | CBraMod | Spectral |
 |---|---:|---:|---:|
@@ -76,8 +76,8 @@ To test whether the geometric ranking depended on standardization or individual 
 | $\cos(D, M)$, leave-one-subject-out range | −0.097 to −0.062 | −0.007 to +0.111 | +0.381 to +0.561 |
 | $\lVert D\rVert / \lVert M\rVert$, unstandardized | 33.61 | 6.28 | 3.90 |
 | $\cos(D, M)$, unstandardized | −0.30 | +0.26 | +0.47 |
-| Mean residual norm, $\operatorname{mean}_i \lVert d_i - D\rVert / \lVert M\rVert$ | 3.06 | 2.24 | 1.35 |
-| Spread ratio, $\operatorname{spread}(h) / \operatorname{spread}(d)$ | 0.53 | 0.94 | 0.90 |
+| Mean residual norm, $\mathrm{mean}_i \lVert d_i - D\rVert / \lVert M\rVert$ | 3.06 | 2.24 | 1.35 |
+| Spread ratio, $\mathrm{spread}(h) / \mathrm{spread}(d)$ | 0.53 | 0.94 | 0.90 |
 
 The ordering by shift-size ratio persisted across all omissions and under both scalings. For CBraMod (0.94) and spectral features (0.90), the lead difference varied nearly as much between nights as across subjects; with one night per condition, a temazepam-by-lead interaction cannot be separated from night-to-night noise.
 
