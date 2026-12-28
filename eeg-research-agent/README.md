@@ -171,21 +171,21 @@ Because every run archived its full tool-call trace, submitted code, and written
 
 In Investigation 02, the top run in Arm A (**A/04**) and the top run in Arm B (**B/04**) arrived at nearly identical mathematical solutions—$s = \sigma - \theta - \alpha + w(\delta + \beta)$ with lead correction ($w = 0.20$ vs. $w = 0.25$)—and agreed on 1,180 of 1,200 held-out switched comparisons (98.3%). Both spent their opening turns replicating the 15-minute switched-lead setup, quantifying lead bias, and testing initial hypotheses (sleep-stage restriction and spectral peak prominence in A/04; stage weighting and embedding screening in B/04) before diverging in how they discovered the five-band formula:
 
-- **[A/04](results/investigation-02/A/04/trace.jsonl) (systematic weight search and fold stability):** After dead ends with N2-only scoring and sigma peak prominence (turns 0–18), A/04 pivoted to searching linear combinations of all five bands (turns 19–25), added small positive weights on delta and beta (turns 26–28), and verified that choosing weights strictly inside training folds preserved the gain (turns 28–29).
-- **[B/04](results/investigation-02/B/04/trace.jsonl) (mechanistic diagnosis of lead-bias reversal):** After checking stage weighting and screening `z1` and `z2` (turns 0–13), B/04 tested alpha and delta additions (turns 14–21) and noticed a subtle interaction: subtracting alpha *reversed* the direction of lead bias, hurting raw switched accuracy while substantially improving accuracy once lead correction was applied (turns 26–28). Only after verifying that interaction did it test adding beta under lead correction (turn 29).
+- **[A/04](results/investigation-02/A/04/trace.jsonl) (systematic weight search and fold stability):** After dead ends with N2-only scoring and sigma peak prominence (turns 1–18), A/04 pivoted to searching linear combinations of all five bands (turns 19–25), added small positive weights on delta and beta (turns 26–28), and verified that choosing weights strictly inside training folds preserved the gain (turns 29–30).
+- **[B/04](results/investigation-02/B/04/trace.jsonl) (mechanistic diagnosis of lead-bias reversal):** After checking stage weighting and screening `z1` and `z2` (turns 1–14), B/04 tested alpha and delta additions (turns 15–22) and noticed a subtle interaction: subtracting alpha *reversed* the direction of lead bias, hurting raw switched accuracy while substantially improving accuracy once lead correction was applied (turns 26–28). Only after verifying that interaction did it test adding beta under lead correction (turns 29–30).
 
 ```mermaid
 flowchart TD
     S["Disclosed sigma minus theta baseline"] --> A["A/04 · Conventional"]
     S --> B["B/04 · Embedding access"]
-    A --> A0["Turns 0–18 · Simulate 15-min windows; test N2-only & peak prominence"]
+    A --> A0["Turns 1–18 · Simulate 15-min windows; test N2-only & peak prominence"]
     A0 --> A1["Turns 19–25 · Search band weights"]
     A1 --> A2["Turns 26–28 · Add delta and beta"]
-    A2 --> A3["Turns 28–29 · Check weights within folds"]
-    B --> B0["Turns 0–13 · Test lead bias, stage weighting & screen z1/z2"]
-    B0 --> B1["Turns 14–21 · Test alpha and delta"]
+    A2 --> A3["Turns 29–30 · Check weights within folds"]
+    B --> B0["Turns 1–14 · Test lead bias, stage weighting & screen z1/z2"]
+    B0 --> B1["Turns 15–22 · Test alpha and delta"]
     B1 --> B2["Turns 26–28 · Identify lead-bias reversal"]
-    B2 --> B3["Turn 29 · Test beta after lead correction"]
+    B2 --> B3["Turns 29–30 · Test beta after lead correction"]
     A3 -->|w = 0.20| F["Five-band score with lead correction"]
     B3 -->|w = 0.25| F
 ```
@@ -216,7 +216,7 @@ Across all 19 runs, formal `validate` was invoked for the first time on the penu
 
 - **Single intervention with a strong spectral signature:** Only one medication (temazepam, a benzodiazepine) was evaluated. Benzodiazepines produce a strong, well-characterized spectral effect in sleep EEG (notably increased sigma/spindle activity), creating a setting that naturally favors simple spectral features.
 - **Two frozen encoders:** Only LaBraM and CBraMod were evaluated, and only as frozen 200-dimensional per-epoch embeddings. Newer architectures, alternative pooling schemes, and fine-tuned encoders were not tested.
-- **Feature ergonomics and baseline disclosure:** Precomputed Welch spectra and five named log band powers were provided directly alongside raw EEG and unnamed embeddings, and Investigation 02 disclosed a strong spectral baseline up front. Conventional spectral analysis therefore benefitted from both a domain fit and a lower-friction interface.
+- **Feature ergonomics and baseline disclosure:** Precomputed Welch spectra and five named log band powers were provided directly alongside raw EEG and unnamed embeddings, and Investigation 02 disclosed a strong spectral baseline up front. Conventional spectral analysis therefore benefited from both a domain fit and a lower-friction interface.
 - **Cohort size, single LLM, and shared annotations:** Only 22 subjects (16 discovery, 6 reserved) and a single model (Claude Sonnet 4.6) were tested. Sleep-stage annotations were shared across leads from the original polysomnography recordings; results characterize prediction from masked inputs under those annotations rather than independently acquired single-lead devices or causal pharmacological mechanisms.
 
 ### Future work
@@ -231,14 +231,14 @@ All reviewed outputs, figures, protocols, and agent investigation traces are com
 
 - **Investigation archives:** [Investigation 01](results/investigation-01/README.md) · [Investigation 02](results/investigation-02/README.md) · [Held-out evaluation](results/heldout/README.md)
 - **Verification suite:** From `eeg-research-agent/`, run `.venv/bin/python -m pytest -q` (and `.venv/bin/ruff check .`).
-- **Per-phase reproduction:** Step-by-step commands for downloading Sleep-EDF Expanded, extracting features, building the Docker sandbox, re-running agent investigations, and inspecting the frozen held-out protocol live in the `Reproduction` section of each phase doc:
+- **Per-phase reproduction:** Commands for downloading Sleep-EDF Expanded and building Phase 1 features, along with the original provenance-locked investigation and evaluation pipelines, live in the `Reproduction` section of each phase doc:
   - [Phase 1: Feasibility & fixed baselines](docs/01-phase1.md) (and [Geometry appendix](docs/appendix-geometry.md))
   - [Investigation 01: Full-night agent discovery](docs/02-investigation-01.md)
   - [Observation duration study](docs/03-observation-duration.md)
   - [Investigation 02: 15-minute agent refinement](docs/04-investigation-02.md)
   - [Final held-out evaluation](docs/05-heldout-evaluation.md)
 
-Raw scratch logs and unarchived run outputs live under gitignored `runs/`. The held-out evaluator enforces one-time execution via a completion manifest and will not re-run against the reserved cohort once completed.
+Raw scratch logs and unarchived run outputs live under gitignored `runs/`; downstream scripts (`docs/02`–`05`) enforce strict provenance hashes against that local archive, and the held-out evaluator blocks re-execution via a completion manifest.
 
 ## References
 

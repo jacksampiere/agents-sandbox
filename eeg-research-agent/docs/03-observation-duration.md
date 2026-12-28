@@ -69,6 +69,8 @@ Evidence files: [summary estimates and intervals](../results/observation-duratio
 
 ## Reproduction
 
+*Provenance note:* `observation_duration.py` verifies exact hashes against the original local discovery export and `runs/` archive and will not run unmodified from a fresh clone. The five reviewed aggregate figures and CSVs are committed under [results/observation-duration/](../results/observation-duration/).
+
 Run from `eeg-research-agent/` using the project environment (no Docker, API calls, or new export required). Requires a completed Phase 1 feature store, a local discovery export, and the archived C/01 predictions.
 
 ```bash

@@ -100,6 +100,8 @@ Full-night recordings proved too easy to differentiate arms by accuracy: sigma m
 
 ## Reproduction
 
+*Provenance note:* These commands record the original local pipeline and enforce strict hash checks against the original Phase 1 build path, local `runs/` archive, and Docker image digest; they are not intended to run unmodified from a fresh clone. All 57 reviewed outputs are committed directly under [results/investigation-01/](../results/investigation-01/).
+
 Run all commands from `eeg-research-agent/` with Docker running and the Phase 1 feature store built.
 
 ### Build the sandbox, export discovery data, and run offline checks

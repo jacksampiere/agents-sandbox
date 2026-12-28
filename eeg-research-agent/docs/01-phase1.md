@@ -145,7 +145,7 @@ grep -E 'sleep-telemetry|S[CT]-subjects.xls' SHA256SUMS.txt | sed 's/ /  /' | sh
 cd -
 ```
 
-Set `EEG_DATA_ROOT` or `EEG_EXPLORER_ROOT` if the data or sibling repo live elsewhere.
+Set `EEG_DATA_ROOT` or `EEG_EXPLORER_ROOT` if the data or sibling repo live elsewhere (encoder weights are resolved under `<sibling>/weights/`).
 
 ### Build, analyze, and verify
 
@@ -163,4 +163,4 @@ Expected checks:
 
 - `splits/telemetry.json` digest begins with `9fddb911`.
 - Build output (`runs/<run-id>-build/`): 44 labeled nights, 38,268 pooled epochs, 9/9 passing isolation checks; updates `features/current` to point to the six parquet files (44 vectors each).
-- `geometry.py` and `predict.py` verify the frozen split, input hashes, and settings against [results/provenance.json](../results/provenance.json) before refreshing [results/geometry/](../results/geometry/) and [results/prediction/](../results/prediction/). Full per-run artifacts stay local in `runs/`.
+- `geometry.py` and `predict.py` verify the frozen split, input hashes, and settings against [results/provenance.json](../results/provenance.json) before refreshing [results/geometry/](../results/geometry/) and [results/prediction/](../results/prediction/). Full per-run artifacts stay local in `runs/`. (Exact SHA-256 verification assumes the same hardware/software stack; minor floating-point drift across platforms will trip strict hash checks even when numerical results match.)

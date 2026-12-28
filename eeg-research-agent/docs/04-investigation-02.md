@@ -112,6 +112,8 @@ Under 15-minute sparse prediction, autonomous agents in both arms discovered a l
 
 ## Reproduction
 
+*Provenance note:* These commands are provenance-locked to the original local discovery export (`data_sha256`), Docker image ID, and gitignored `runs/investigation-02/` directory rather than a fresh clone. All 63 reviewed outputs are committed under [results/investigation-02/](../results/investigation-02/).
+
 Run from `eeg-research-agent/` with Docker running, the `eeg-pilot` image built, and a local discovery export present.
 
 ### Offline verification and sparse benchmark

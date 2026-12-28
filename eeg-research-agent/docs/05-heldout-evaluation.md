@@ -57,6 +57,8 @@ The final evaluation confirmed two central conclusions: (1) autonomous research 
 
 ## Reproduction
 
+*Provenance note:* `experiments/heldout.py` is recorded as an audit log of the one-time evaluation; it is provenance-locked to the original local `runs/investigation-02/` batch, export/image digests, and completion manifest (`runs/heldout/manifest.json`), and is not runnable unmodified from a fresh clone.
+
 Run from `eeg-research-agent/` with Docker running, the local `eeg-pilot` image, the Phase 1 feature store, and the sibling extraction environment (no API key needed).
 
 ### Discovery-only smoke test
