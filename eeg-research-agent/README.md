@@ -200,7 +200,7 @@ Every Arm B run in Investigation 02 inspected both `z1` (LaBraM) and `z2` (CBraM
 - **Uneven diagnostic rigor:** Some Arm B runs fit regularized linear probes or tested spectral–embedding ensembles; others screened coordinates with coarse heuristics. Notably, [B/04](results/investigation-02/B/04/trace.jsonl#L47-L51) dismissed `z2` partly because its coordinate magnitudes were small—even though rescaling a vector changes coordinate magnitudes without altering information content, and CBraMod had been the stronger fixed encoder in Phase 1.
 - **Ergonomic asymmetry in the environment:** Conventional spectral features arrived precomputed with named frequency boundaries and physical units, and Investigation 02 supplied a strong spectral baseline up front. By contrast, `z1` and `z2` arrived as anonymous 200-dimensional vectors with no documentation of encoder architecture or pretraining objective.
 
-This study therefore measures the value of *offering* frozen embeddings under those interface conditions. It does not establish that pretrained EEG representations lack useful signal, nor that agents would ignore them given neutral documentation of how each encoder was trained.
+This study therefore measures the value of *offering* frozen embeddings under those interface conditions. It does not establish that pretrained EEG representations lack useful signal, nor that agents would ignore them given neutral documentation of how each encoder was pretrained.
 
 ### Evidence reconciliation and validation timing
 
