@@ -163,6 +163,89 @@ To separate genuine generalization from adaptive overfitting on the 16 discovery
 
 Full per-submission scores, paired sensitivity checks, and protocol details appear in [docs/05-heldout-evaluation.md](docs/05-heldout-evaluation.md).
 
+## Agent behavior and investigation traces
+
+Because every run archived its full tool-call trace, submitted code, and written report, the 19 investigations can be examined not only by final accuracy but by how agents formed hypotheses, interrogated pretrained representations, and responded to contradictory evidence.
+
+### Convergent discovery via distinct experimental strategies
+
+In Investigation 02, the top run in Arm A (**A/04**) and the top run in Arm B (**B/04**) arrived at nearly identical mathematical solutions—$s = \sigma - \theta - \alpha + w(\delta + \beta)$ with lead correction ($w = 0.20$ vs. $w = 0.25$)—and agreed on 1,180 of 1,200 held-out switched comparisons (98.3%). Both spent their opening turns replicating the 15-minute switched-lead setup, quantifying lead bias, and testing initial hypotheses (sleep-stage restriction and spectral peak prominence in A/04; stage weighting and embedding screening in B/04) before diverging in how they discovered the five-band formula:
+
+- **[A/04](results/investigation-02/A/04/trace.jsonl) (systematic weight search and fold stability):** After dead ends with N2-only scoring and sigma peak prominence (turns 0–18), A/04 pivoted to searching linear combinations of all five bands (turns 19–25), added small positive weights on delta and beta (turns 26–28), and verified that choosing weights strictly inside training folds preserved the gain (turns 29–30).
+- **[B/04](results/investigation-02/B/04/trace.jsonl) (mechanistic diagnosis of lead-bias reversal):** After checking stage weighting and screening `z1` and `z2` (turns 0–13), B/04 tested alpha and delta additions (turns 14–21) and noticed a subtle interaction: subtracting alpha *reversed* the direction of lead bias, hurting raw switched accuracy while substantially improving accuracy once lead correction was applied (turns 26–28). Only after verifying that interaction did it test adding beta under lead correction (turns 29–30).
+
+```mermaid
+flowchart TD
+    S["Disclosed sigma minus theta baseline"] --> A["A/04 · Conventional"]
+    S --> B["B/04 · Embedding access"]
+    A --> A0["Turns 0–18 · Simulate 15-min windows; test N2-only & peak prominence"]
+    A0 --> A1["Turns 19–25 · Search band weights"]
+    A1 --> A2["Turns 26–28 · Add delta and beta"]
+    A2 --> A3["Turns 29–30 · Check weights within folds"]
+    B --> B0["Turns 0–13 · Test lead bias, stage weighting & screen z1/z2"]
+    B0 --> B1["Turns 14–21 · Test alpha and delta"]
+    B1 --> B2["Turns 26–28 · Identify lead-bias reversal"]
+    B2 --> B3["Turns 29–30 · Test beta after lead correction"]
+    A3 -->|w = 0.20| F["Five-band score with lead correction"]
+    B3 -->|w = 0.25| F
+```
+
+*Experimental paths of the two discovery leaders reconstructed from [A/04](results/investigation-02/A/04/trace.jsonl) and [B/04](results/investigation-02/B/04/trace.jsonl). Sharing the same model, prompt, baseline, and cohort, the two agents pursued different experimental strategies yet converged on the same five-band formula.*
+
+### Representation exploration and feature ergonomics
+
+Every Arm B run in Investigation 02 inspected both `z1` (LaBraM) and `z2` (CBraMod), but how thoroughly they tested those representations varied sharply:
+
+- **Uneven diagnostic rigor:** Some Arm B runs fit regularized linear probes or tested spectral–embedding ensembles; others screened coordinates with coarse heuristics. Notably, [B/04](results/investigation-02/B/04/trace.jsonl#L47-L55) dismissed `z2` partly because its coordinate magnitudes were small—even though rescaling a vector changes coordinate magnitudes without altering information content, and CBraMod had been the stronger fixed encoder in Phase 1.
+- **Ergonomic asymmetry in the environment:** Conventional spectral features arrived precomputed with named frequency boundaries and physical units, and Investigation 02 supplied a strong spectral baseline up front. By contrast, `z1` and `z2` arrived as anonymous 200-dimensional vectors with no documentation of encoder architecture or pretraining objective.
+
+This study therefore measures the value of *offering* frozen embeddings under those interface conditions. It does not establish that pretrained EEG representations lack useful signal, nor that agents would ignore them given neutral documentation of how each encoder was trained.
+
+### Evidence reconciliation and validation timing
+
+Retaining executable code alongside validation logs and written reports revealed clear differences in how agents handled contradictory evidence:
+
+- **Self-correction during exploration ([B/01](results/investigation-01/B/01/trace.jsonl#L31-L40)):** In Investigation 01, B/01 observed 16/32 overall accuracy alongside 16/16 in each switch direction, diagnosed a Boolean counting error in its own analysis script, and verified 32/32 before submitting.
+- **Unresolved sign inversion and inaccurate reporting ([C/02](results/investigation-01/C/02/trace.jsonl#L59-L64)):** After identifying a working rule early in exploration, C/02 reversed the decision sign in a later classifier. Formal validation returned 1/32, yet the [submitted code](results/investigation-01/C/02/submission.py#L62-L72) kept the inverted sign (scoring 0/32) while its [report](results/investigation-01/C/02/report.md#L8) still claimed near-perfect accuracy.
+
+Across all 19 runs, formal `validate` was invoked for the first time on the penultimate turn—following the prompt's pacing and enforced by the harness if an agent had not yet validated. Although agents routinely ran ad hoc checks in Python earlier, invoking formal validation on the penultimate turn left **no remaining Python debugging turn** between formal feedback and final submission. Building agent harnesses with a mandatory validate–revise–retest loop is a concrete design lever that could be explored in future work to keep submitted code and scientific reports aligned.
+
+## Limitations and future work
+
+### Scope and limitations
+
+- **Single intervention with a strong spectral signature:** Only one medication (temazepam, a benzodiazepine) was evaluated. Benzodiazepines produce a strong, well-characterized spectral effect in sleep EEG (notably increased sigma/spindle activity), creating a setting that naturally favors simple spectral features.
+- **Two frozen encoders:** Only LaBraM and CBraMod were evaluated, and only as frozen 200-dimensional per-epoch embeddings. Newer architectures, alternative pooling schemes, and fine-tuned encoders were not tested.
+- **Feature ergonomics and baseline disclosure:** Precomputed Welch spectra and five named log band powers were provided directly alongside raw EEG and unnamed embeddings, and Investigation 02 disclosed a strong spectral baseline up front. Conventional spectral analysis therefore benefitted from both a domain fit and a lower-friction interface.
+- **Cohort size, single LLM, and shared annotations:** Only 22 subjects (16 discovery, 6 reserved) and a single model (Claude Sonnet 4.6) were tested. Sleep-stage annotations were shared across leads from the original polysomnography recordings; results characterize prediction from masked inputs under those annotations rather than independently acquired single-lead devices or causal pharmacological mechanisms.
+
+### Future work
+
+- **Pretraining context for learned representations:** Providing agents with neutral background on how each encoder was pretrained (for example, masked reconstruction versus contrastive augmentations) could test whether representation context helps agents interpret embedding geometry and avoid superficial heuristics such as coordinate-magnitude screening.
+- **Unanchored and non-spectral benchmarks:** Withholding the spectral baseline—and testing interventions or physiological states whose signatures are not dominated by classical band powers—would separate genuine representation utility from spectral anchoring.
+- **Model comparison and harness design:** Repeating the study across multiple LLMs could clarify how reasoning capability interacts with feature interfaces, while enforcing a validate–revise–retest loop in the harness would directly test whether reserving debugging turns after formal validation eliminates code–report mismatches.
+
+## Reproduction
+
+All reviewed outputs, figures, protocols, and agent investigation traces are committed under `results/`:
+
+- **Investigation archives:** [Investigation 01](results/investigation-01/README.md) · [Investigation 02](results/investigation-02/README.md) · [Held-out evaluation](results/heldout/README.md)
+- **Verification suite:** From `eeg-research-agent/`, run `.venv/bin/python -m pytest -q` (and `.venv/bin/ruff check .`).
+- **Per-phase reproduction:** Step-by-step commands for downloading Sleep-EDF Expanded, extracting features, building the Docker sandbox, re-running agent investigations, and inspecting the frozen held-out protocol live in the `Reproduction` section of each phase doc:
+  - [Phase 1: Feasibility & fixed baselines](docs/01-phase1.md) (and [Geometry appendix](docs/appendix-geometry.md))
+  - [Investigation 01: Full-night agent discovery](docs/02-investigation-01.md)
+  - [Observation duration study](docs/03-observation-duration.md)
+  - [Investigation 02: 15-minute agent refinement](docs/04-investigation-02.md)
+  - [Final held-out evaluation](docs/05-heldout-evaluation.md)
+
+Raw scratch logs and unarchived run outputs live under gitignored `runs/`. The held-out evaluator enforces one-time execution via a completion manifest and will not re-run against the reserved cohort once completed.
+
+## References
+
+- **Sleep-EDF Expanded:** Kemp, B., Zwinderman, A. H., Tuk, B., Kamphuisen, H. A. C., & Oberyé, J. J. L. (2000). *Analysis of a sleep-dependent neuronal feedback loop: the slow-wave microcontinuity of the EEG.* IEEE Transactions on Biomedical Engineering, 47(9), 1185–1194. Dataset: [PhysioNet Sleep-EDF Expanded v1.0.0](https://physionet.org/content/sleep-edfx/1.0.0/).
+- **LaBraM:** Jiang, W.-B., Zhao, L.-M., & Lu, B.-L. (2024). *Large Brain Model for Learning Generic Representations with Tremendous EEG Data in BCI.* [arXiv:2405.18765](https://arxiv.org/abs/2405.18765).
+- **CBraMod:** Wang, J., Zhao, S., Luo, Z., Zhou, Y., Jiang, H., Li, S., Li, T., & Pan, G. (2024). *CBraMod: A Criss-Cross Brain Foundation Model for EEG Decoding.* [arXiv:2412.07236](https://arxiv.org/abs/2412.07236).
+
 ---
 
 <!-- Running notes for final README sections (delete at cutover):
