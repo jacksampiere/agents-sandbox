@@ -1,6 +1,6 @@
 # Investigation 02: Autonomous Agents on 15-Minute Windows
 
-[Investigation 01](02-investigation-01.md) showed that restricting prediction to 15-minute windows reduced sigma minus theta without lead correction to ~75% switched accuracy, removing the full-night ceiling. Investigation 02 tested whether pretrained EEG encoder representations helped autonomous agents improve on that baseline.
+The [observation duration study](03-observation-duration.md) showed that restricting prediction to 15-minute windows reduced sigma minus theta without lead correction to ~75% switched accuracy, removing the full-night ceiling. Investigation 02 tested whether pretrained EEG encoder representations helped autonomous agents improve on that baseline.
 
 ## Protocol
 
@@ -102,7 +102,7 @@ The two runs reached the rule through different paths: A/04 searched weight comb
 All five Arm B agents inspected `z1` (LaBraM) and `z2` (CBraMod), yet none included embeddings in a final submission:
 
 - B/03 fit a linear predictor to full-night averages of `z1` (LaBraM) ([B/03 trace](../results/investigation-02/B/03/trace.jsonl#L103-L104)), and B/05 selected top coordinates from `z2` (CBraMod) ([B/05 trace](../results/investigation-02/B/05/trace.jsonl#L79-L84)); both underperformed spectral rules in the agents' own window simulations.
-- B/04 tested a linear direction on `z1` (LaBraM) but dismissed `z2` (CBraMod) partly because its coordinate magnitudes were small ([B/04 trace](../results/investigation-02/B/04/trace.jsonl#L83-L84), [L99–L103](../results/investigation-02/B/04/trace.jsonl#L99-L103)). Feature magnitude is scale-dependent and does not indicate low information content; in Phase 1, `z2` (CBraMod) was the stronger encoder.
+- B/04 tested a linear direction on `z1` (LaBraM) ([B/04 trace](../results/investigation-02/B/04/trace.jsonl#L83-L84)) but dismissed `z2` (CBraMod) partly because its coordinate magnitudes were small ([L48–L51](../results/investigation-02/B/04/trace.jsonl#L48-L51), [L99–L103](../results/investigation-02/B/04/trace.jsonl#L99-L103)). Feature magnitude is scale-dependent and does not indicate low information content; in Phase 1, `z2` (CBraMod) was the stronger encoder.
 
 Evidence files: [arm summary](../results/investigation-02/summary.csv) · [run table](../results/investigation-02/investigations.csv) · [frozen config](../results/investigation-02/config.json) · [reading guide](../results/investigation-02/README.md).
 

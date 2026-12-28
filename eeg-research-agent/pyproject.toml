@@ -1,7 +1,7 @@
 [project]
 name = "eeg-research-agent"
 version = "0.1.0"
-description = "Does a medication-associated EEG difference survive a change of electrode derivation?"
+description = "Can autonomous research agents discover robust EEG signatures?"
 requires-python = ">=3.12, <3.13"
 dependencies = [
     "numpy==2.4.6",

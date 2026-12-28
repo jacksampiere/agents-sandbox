@@ -8,7 +8,7 @@ The experimental problem reflects a recurring challenge in biomedical research. 
 
 Electroencephalography (EEG), which measures electrical activity in the brain using electrodes placed on the scalp, provides a useful setting for investigating this question. The recorded signal depends on both the underlying neural activity and the locations of the electrodes used to measure it. Changes in electrode configuration between recordings can therefore obscure physiological changes of interest.
 
-Using paired overnight EEG recordings from [Sleep-EDF Expanded](https://physionet.org/content/sleep-edfx/1.0.0/), this study evaluates whether autonomous agents can identify a physiological signature associated with the administration of temazepam, a sleep medication, when electrode configurations differ between observations. Because multiple electrode configurations recorded each night simultaneously, the influence of measurement changes can be investigated while holding the observed physiological episode fixed.
+Using paired overnight EEG recordings from [Sleep-EDF Expanded](https://physionet.org/content/sleep-edfx/1.0.0/) (Kemp et al., 2000), this study evaluates whether autonomous agents can identify a physiological signature associated with the administration of temazepam, a sleep medication, when electrode configurations differ between observations. Because multiple electrode configurations recorded each night simultaneously, the influence of measurement changes can be investigated while holding the observed physiological episode fixed.
 
 Three questions organize the study.
 1. **Scientific discovery.** Can autonomous research agents develop interpretable, generalizable methods for identifying intervention-associated physiological changes under varying measurement conditions?
@@ -39,7 +39,7 @@ Each of the 22 subjects in the Sleep-EDF Expanded Sleep Telemetry cohort contrib
 
 Comparing across a row holds the lead fixed (**matched leads**). Comparing along a diagonal changes the lead between nights (**switched leads**) while keeping the subject, nights, and time windows identical. Showing a method only one lead per night and evaluating both switched diagonals—`(Placebo F, Temazepam P)` and `(Placebo P, Temazepam F)`—exposes rules that exploit systematic differences between electrodes rather than the effect of temazepam.
 
-The task is pairwise classification: given two unlabeled recordings from the same subject, identify which came from the temazepam night. The primary metric is **switched accuracy** across both diagonals, with recording order randomized, comparisons averaged within each subject, and subjects weighted equally (chance = 50%). Because each subject has one night per condition, ordinary night-to-night variation remains part of the observed difference between nights. Signal preprocessing details (sampling rate, filtering, 30-second epoching, and wake-margin trimming) are documented in [Phase 1](docs/01-phase1.md).
+The task is pairwise classification: given two unlabeled recordings from the same subject, identify which came from the temazepam night. The primary metric is **switched accuracy** across both diagonals, with recording order randomized, comparisons averaged within each subject, and subjects weighted equally (chance = 50%). Because each subject has one night per condition, ordinary night-to-night variation remains part of the observed difference between nights. Signal preprocessing details (sampling rate, filtering, and 30-second epoching) are documented in [Phase 1](docs/01-phase1.md).
 
 ### Experimental arms and information masking
 
@@ -50,7 +50,7 @@ To prevent agents from relying on prior pharmacological knowledge (such as known
 | Arm | Available data and tools |
 |---|---|
 | **A · Conventional** | Raw 30-second EEG epochs, sleep stages, epoch timing, Welch power spectra, five standard log band powers (delta, theta, alpha, sigma, beta), and Python |
-| **B · Embeddings** | Arm A plus two frozen 200-dimensional embeddings per 30-second epoch from [LaBraM](https://arxiv.org/abs/2405.18765) (`z1`) and [CBraMod](https://arxiv.org/abs/2412.07236) (`z2`), extracted independently per lead and provided without encoder names or pretraining descriptions |
+| **B · Embeddings** | Arm A plus two frozen 200-dimensional embeddings per 30-second epoch from [LaBraM](https://arxiv.org/abs/2405.18765) (Jiang et al., 2024; `z1`) and [CBraMod](https://arxiv.org/abs/2412.07236) (Wang et al., 2025; `z2`), extracted independently per lead and provided without encoder names or pretraining descriptions |
 | **C · Geometry helpers** | Arm B plus importable Python helpers for paired contrasts, cosine similarity, and vector decomposition during exploration ([Investigation 01](docs/02-investigation-01.md) only) |
 
 Arms differed only in what evidence was available; agents were free to use or ignore any feature in their submitted methods.
@@ -171,8 +171,8 @@ Because every run archived its full tool-call trace, submitted code, and written
 
 In Investigation 02, the top run in Arm A (**A/04**) and the top run in Arm B (**B/04**) arrived at nearly identical mathematical solutions—$s = \sigma - \theta - \alpha + w(\delta + \beta)$ with lead correction ($w = 0.20$ vs. $w = 0.25$)—and agreed on 1,180 of 1,200 held-out switched comparisons (98.3%). Both spent their opening turns replicating the 15-minute switched-lead setup, quantifying lead bias, and testing initial hypotheses (sleep-stage restriction and spectral peak prominence in A/04; stage weighting and embedding screening in B/04) before diverging in how they discovered the five-band formula:
 
-- **[A/04](results/investigation-02/A/04/trace.jsonl) (systematic weight search and fold stability):** After dead ends with N2-only scoring and sigma peak prominence (turns 0–18), A/04 pivoted to searching linear combinations of all five bands (turns 19–25), added small positive weights on delta and beta (turns 26–28), and verified that choosing weights strictly inside training folds preserved the gain (turns 29–30).
-- **[B/04](results/investigation-02/B/04/trace.jsonl) (mechanistic diagnosis of lead-bias reversal):** After checking stage weighting and screening `z1` and `z2` (turns 0–13), B/04 tested alpha and delta additions (turns 14–21) and noticed a subtle interaction: subtracting alpha *reversed* the direction of lead bias, hurting raw switched accuracy while substantially improving accuracy once lead correction was applied (turns 26–28). Only after verifying that interaction did it test adding beta under lead correction (turns 29–30).
+- **[A/04](results/investigation-02/A/04/trace.jsonl) (systematic weight search and fold stability):** After dead ends with N2-only scoring and sigma peak prominence (turns 0–18), A/04 pivoted to searching linear combinations of all five bands (turns 19–25), added small positive weights on delta and beta (turns 26–28), and verified that choosing weights strictly inside training folds preserved the gain (turns 28–29).
+- **[B/04](results/investigation-02/B/04/trace.jsonl) (mechanistic diagnosis of lead-bias reversal):** After checking stage weighting and screening `z1` and `z2` (turns 0–13), B/04 tested alpha and delta additions (turns 14–21) and noticed a subtle interaction: subtracting alpha *reversed* the direction of lead bias, hurting raw switched accuracy while substantially improving accuracy once lead correction was applied (turns 26–28). Only after verifying that interaction did it test adding beta under lead correction (turn 29).
 
 ```mermaid
 flowchart TD
@@ -181,11 +181,11 @@ flowchart TD
     A --> A0["Turns 0–18 · Simulate 15-min windows; test N2-only & peak prominence"]
     A0 --> A1["Turns 19–25 · Search band weights"]
     A1 --> A2["Turns 26–28 · Add delta and beta"]
-    A2 --> A3["Turns 29–30 · Check weights within folds"]
+    A2 --> A3["Turns 28–29 · Check weights within folds"]
     B --> B0["Turns 0–13 · Test lead bias, stage weighting & screen z1/z2"]
     B0 --> B1["Turns 14–21 · Test alpha and delta"]
     B1 --> B2["Turns 26–28 · Identify lead-bias reversal"]
-    B2 --> B3["Turns 29–30 · Test beta after lead correction"]
+    B2 --> B3["Turn 29 · Test beta after lead correction"]
     A3 -->|w = 0.20| F["Five-band score with lead correction"]
     B3 -->|w = 0.25| F
 ```
@@ -196,7 +196,7 @@ flowchart TD
 
 Every Arm B run in Investigation 02 inspected both `z1` (LaBraM) and `z2` (CBraMod), but how thoroughly they tested those representations varied sharply:
 
-- **Uneven diagnostic rigor:** Some Arm B runs fit regularized linear probes or tested spectral–embedding ensembles; others screened coordinates with coarse heuristics. Notably, [B/04](results/investigation-02/B/04/trace.jsonl#L47-L55) dismissed `z2` partly because its coordinate magnitudes were small—even though rescaling a vector changes coordinate magnitudes without altering information content, and CBraMod had been the stronger fixed encoder in Phase 1.
+- **Uneven diagnostic rigor:** Some Arm B runs fit regularized linear probes or tested spectral–embedding ensembles; others screened coordinates with coarse heuristics. Notably, [B/04](results/investigation-02/B/04/trace.jsonl#L47-L51) dismissed `z2` partly because its coordinate magnitudes were small—even though rescaling a vector changes coordinate magnitudes without altering information content, and CBraMod had been the stronger fixed encoder in Phase 1.
 - **Ergonomic asymmetry in the environment:** Conventional spectral features arrived precomputed with named frequency boundaries and physical units, and Investigation 02 supplied a strong spectral baseline up front. By contrast, `z1` and `z2` arrived as anonymous 200-dimensional vectors with no documentation of encoder architecture or pretraining objective.
 
 This study therefore measures the value of *offering* frozen embeddings under those interface conditions. It does not establish that pretrained EEG representations lack useful signal, nor that agents would ignore them given neutral documentation of how each encoder was trained.
@@ -242,6 +242,6 @@ Raw scratch logs and unarchived run outputs live under gitignored `runs/`. The h
 
 ## References
 
-- **Sleep-EDF Expanded:** Kemp, B., Zwinderman, A. H., Tuk, B., Kamphuisen, H. A. C., & Oberyé, J. J. L. (2000). *Analysis of a sleep-dependent neuronal feedback loop: the slow-wave microcontinuity of the EEG.* IEEE Transactions on Biomedical Engineering, 47(9), 1185–1194. Dataset: [PhysioNet Sleep-EDF Expanded v1.0.0](https://physionet.org/content/sleep-edfx/1.0.0/).
-- **LaBraM:** Jiang, W.-B., Zhao, L.-M., & Lu, B.-L. (2024). *Large Brain Model for Learning Generic Representations with Tremendous EEG Data in BCI.* [arXiv:2405.18765](https://arxiv.org/abs/2405.18765).
-- **CBraMod:** Wang, J., Zhao, S., Luo, Z., Zhou, Y., Jiang, H., Li, S., Li, T., & Pan, G. (2024). *CBraMod: A Criss-Cross Brain Foundation Model for EEG Decoding.* [arXiv:2412.07236](https://arxiv.org/abs/2412.07236).
+- **Sleep-EDF Expanded:** Kemp, B., Zwinderman, A. H., Tuk, B., Kamphuisen, H. A. C., & Oberyé, J. J. L. (2000). *Analysis of a sleep-dependent neuronal feedback loop: the slow-wave microcontinuity of the EEG.* IEEE Transactions on Biomedical Engineering, 47(9), 1185–1194. Dataset: [PhysioNet Sleep-EDF Expanded v1.0.0](https://physionet.org/content/sleep-edfx/1.0.0/) (Goldberger et al., 2000, *Circulation* 101(23):e215–e220).
+- **LaBraM:** Jiang, W.-B., Zhao, L.-M., & Lu, B.-L. (2024). *Large Brain Model for Learning Generic Representations with Tremendous EEG Data in BCI.* International Conference on Learning Representations (ICLR 2024). [arXiv:2405.18765](https://arxiv.org/abs/2405.18765).
+- **CBraMod:** Wang, J., Zhao, S., Luo, Z., Zhou, Y., Jiang, H., Li, S., Li, T., & Pan, G. (2025). *CBraMod: A Criss-Cross Brain Foundation Model for EEG Decoding.* International Conference on Learning Representations (ICLR 2025). [arXiv:2412.07236](https://arxiv.org/abs/2412.07236).
