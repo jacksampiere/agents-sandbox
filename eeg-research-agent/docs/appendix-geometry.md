@@ -4,7 +4,7 @@ This appendix formalizes the Phase 1 shift decomposition, explains why switching
 
 ## Shift vectors and standardization
 
-For each discovery subject $i \in \{1, \dots, 16\}$, each night-by-lead recording yields a feature vector in standardized coordinates (zero mean, unit variance across the fitting subjects; zero coordinates were dropped for any representation). Two within-subject contrasts are defined:
+For each discovery subject $i \in \lbrace 1, \dots, 16 \rbrace$, each night-by-lead recording yields a feature vector in standardized coordinates (zero mean, unit variance across the fitting subjects; zero coordinates were dropped for any representation). Two within-subject contrasts are defined:
 
 - **Lead shift** $d_i$: the night-averaged difference between Pz-Oz and Fpz-Cz,
   $$d_i = \tfrac{1}{2}\bigl[(x_{i,\text{placebo},P} - x_{i,\text{placebo},F}) + (x_{i,\text{temazepam},P} - x_{i,\text{temazepam},F})\bigr].$$
@@ -59,7 +59,7 @@ Oriented as temazepam minus placebo, the two lead-corrected switched scores are 
 | Quantity | Expression | LaBraM | CBraMod | Spectral |
 |---|---|---:|---:|---:|
 | **Relative residual interference** | $\mathrm{mean}_i \lvert r_i\rvert / \mathrm{mean}_i \lvert s_i\rvert$ | **1.52×** | **0.51×** | **0.71×** |
-| Subjects with $\lvert r_i\rvert > \lvert s_i\rvert$ (in-sample) | $\lvert\{i : \lvert r_i\rvert > \lvert s_i\rvert\}\rvert$ | 12/16 | 2/16 | 4/16 |
+| Subjects with $\lvert r_i\rvert > \lvert s_i\rvert$ (in-sample) | $\lvert\lbrace i : \lvert r_i\rvert > \lvert s_i\rvert\rbrace\rvert$ | 12/16 | 2/16 | 4/16 |
 
 Two caveats apply when comparing this table to out-of-fold accuracy:
 
