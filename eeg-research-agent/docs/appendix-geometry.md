@@ -17,7 +17,7 @@ Descriptive geometry fits standardization, $D$, and $M$ on all 16 discovery subj
 
 ## Signal magnitude and directional consistency
 
-- **Permutation test on $\|M\|$**: Randomly reversing the sign of each subject's temazepam contrast independently (2,000 draws, seed 41) produced a mean vector at least as large as the observed $\|M\|$ in 0/2,000 draws for spectral and CBraMod, and 2/2,000 draws ($p = 0.001$) for LaBraM. The analogous test on $\|D\|$ yielded 0/2,000 for all three representations. All three representations therefore detect statistically reliable cohort-mean temazepam and lead shifts above the high-dimensional noise floor.
+- **Permutation test on $\lVert M\rVert$**: Randomly reversing the sign of each subject's temazepam contrast independently (2,000 draws, seed 41) produced a mean vector at least as large as the observed $\lVert M\rVert$ in 0/2,000 draws for spectral and CBraMod, and 2/2,000 draws ($p = 0.001$) for LaBraM. The analogous test on $\lVert D\rVert$ yielded 0/2,000 for all three representations. All three representations therefore detect statistically reliable cohort-mean temazepam and lead shifts above the high-dimensional noise floor.
 - **Out-of-fold directional alignment**: For each subject $i$, the cosine similarity between $m_i$ and the mean shift $M_{-i}$ estimated from the other 15 subjects (in that fold's standardized coordinates) measures directional consistency across subjects:
 
 | Representation | Mean $\cos(m_i, M_{-i})$ | Mean $\cos(d_i, D_{-i})$ |
@@ -30,9 +30,9 @@ All three representations showed high consistency in the lead-shift direction (0
 
 ## Lead-shift projection and raw classification bias
 
-Under the raw linear rule ($\text{score} = \Delta \cdot M$), an average temazepam difference contributes $M \cdot M = \|M\|^2$, whereas an average F → P lead switch contributes $D \cdot M$. Their ratio decomposes into relative shift magnitude and directional overlap:
+Under the raw linear rule ($\text{score} = \Delta \cdot M$), an average temazepam difference contributes $M \cdot M = \lVert M\rVert^2$, whereas an average F → P lead switch contributes $D \cdot M$. Their ratio decomposes into relative shift magnitude and directional overlap:
 
-$$\frac{D \cdot M}{M \cdot M} = \frac{\|D\|}{\|M\|}\cos(D, M).$$
+$$\frac{D \cdot M}{M \cdot M} = \frac{\lVert D\rVert}{\lVert M\rVert}\cos(D, M).$$
 
 | Quantity | Expression | LaBraM | CBraMod | Spectral |
 |---|---|---:|---:|---:|
