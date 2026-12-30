@@ -1,6 +1,6 @@
 # agents-sandbox
 
-A collection of standalone agentic engineering projects; each project lives in its own subdirectory.
+A collection of agentic engineering projects; each project lives in its own subdirectory.
 
 ## Claude Code configuration
 `.claude/` contains repository-wide Claude Code configurations:
@@ -13,6 +13,9 @@ A collection of standalone agentic engineering projects; each project lives in i
   - `eda-report/`: skill for exploratory data analysis reports
 
 ## Projects
+
+### eeg-research-agent
+A controlled study testing whether autonomous LLM research agents can discover generalizable EEG signatures of a masked sleep medication (temazepam) across electrode-configuration shifts on Sleep-EDF Expanded, and whether access to frozen embeddings from pretrained encoders (LaBraM, CBraMod) helps. Agents iterate in a sandboxed Python/Docker environment and submit standalone `fit`/`predict` procedures evaluated on a held-out cohort with per-pair process isolation.
 
 ### eeg-embedding-explorer
 A Streamlit dashboard for exploring embeddings from pretrained EEG foundation models (CBraMod, LaBraM, BENDR) on Sleep-EDF overnight recordings, colored by sleep stage, drug condition, age, and other labels at epoch, night, or subject level. Each model's input preparation and embedding extraction is checked against its original code, and PCA is always shown next to UMAP so apparent clusters aren't taken at face value.
